@@ -210,6 +210,11 @@ These stay always on, because breaking them locks or misreads the account anywhe
   ADRs, `sii-contract/*.md`, ROADMAP, commit bodies, issues and PR bodies. A squash body
   and GitHub's edit history keep what was written, so it is caught in review, before the
   merge. Leaked twice: a #179 comment, then #226's ADR + contract (scrubbed in #229).
+  **A value read live never becomes a fixture or an example.** A third leak was caught before
+  the push (#307): the owner's real monto and vehicle model had gone into the test, the contract,
+  the CHANGELOG and the commit as the "observed" example. Write the observed SHAPE with a
+  synthetic value (`"123456.78"`, `MODELO SD 1.5`), and grep the diff for the live values before
+  the first push.
 
 ## Testing
 

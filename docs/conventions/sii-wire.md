@@ -77,6 +77,19 @@ rule to `CONVENTIONS.md` (ADR-007).
   because a blank cell BEFORE the first mapped column shifts the row just as badly as a dropped
   one. `dte-public.ts` (`cell()`) is the template; `dte-mipyme.ts` `parseEmitidas` was fixed into
   it (#92). (ADR-004)
+- **A JSON render grid (colspan/rowspan cells) is laid out the way SII's page lays it out, not by
+  position alone (#308).** SII does not always emit the filler under a rowspan, and a colspan can
+  run past the data. Its page is right because the browser places each cell in the next free slot.
+  So a labelled cell skips a slot a rowspan above holds, a row that ends early is completed by those
+  slots, and span parts past the grid are dropped. Every other mismatch stays "scraper roto",
+  including a row that misses a filler AND puts a null cell on a free slot (its count adds up, its
+  labels may not). `f22/terceros.ts` `columnas()` is the template.
+- **A value that looks wrong is returned as SII printed it, never "repaired" (#307 → #311).** The
+  F22 terceros ítem 40 monto came as `"123456.78"`-shaped text, the factura's total divided by
+  100. Truncating it to integer CLP (0.24.0) hid the two digits that prove SII's error; rescaling it
+  would guess a factor that turns 100× wrong the day SII changes its format. Parse the shape SII
+  uses into its plain value (here a number with its decimals), document the anomaly in the
+  contract, and let the user take it up with SII. A rule that changes SII's digits needs an ADR.
 - **Unauthenticated public consultas go through `PortalDriver.requestPublic`.** A
   login-free CGI (DTE-authorized) is a cold, session-less, browser-free HTTP request
   (Node `fetch`, charset-aware) — not a `PortalSession`. Still a task + seam (audited),
