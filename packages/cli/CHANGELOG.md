@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.24.0 — 2026-12-07
+
+### Fixed
+
+- **`sii f22 terceros` returns the « Compra de vehículos » monto (ítem 40) as a number** (#307), integer CLP
+  (`123456`), instead of the text SII prints (`"123456.78"`).
+- **`sii f22 terceros` reads the DJ 1922** (#308), which failed with « Scraper roto » in some años.
+
 ## 0.23.1 — 2026-11-20
 
 ### Fixed

@@ -23,16 +23,32 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Fixed** — `f22 terceros`: the « Compra de vehículos » monto (ítem 40), which SII prints with
-  a dot decimal (`123456.78`), is now a number in CLP without decimals (`123456`), not text.
+## 0.24.0 — 2026-12-07 — La grilla
 
-- **Fixed** — `f22 terceros`: the DJ 1922 resumen and detalle, which failed
-  with « Scraper roto », now read. SII emits that grid's headers one slot off and adds an empty
-  second grid; both are read the way SII's own page shows them.
+A minor release: the MCP server now tells a model how to draft an issue (#304, #306), and two
+fixes to `f22 terceros`, both found by checking its output against SII's own page (#307, #308).
 
-- **Added** — the MCP server sends `instructions` at the handshake and serves a new resource,
-  `sii://issues/guide`: when an error or a missing capability is worth an issue on the repo, and
-  how to draft one without the user's data. The model only drafts; the user publishes (#304).
+**The MCP server points a model to `sii://issues/guide`.** At the handshake it sends three lines
+of `instructions`, and it serves a new resource, `sii://issues/guide`: when an error or a missing
+capability is worth an issue on the repo, and how to draft one without the user's data. The model
+only drafts; the user publishes (ADR-037, #304).
+
+**The « Compra de vehículos » monto is a number.** SII prints the monto of its internal ítem 40
+with a dot decimal and no grouping (`"123456.78"` shape), unlike every other monto, and its own
+page shows it the same way. `sii f22 terceros <año>` and `--dj 40` (MCP `f22_terceros`) returned
+it as text. Its two columns, « Monto en que se Compró el vehículo » and « Monto de la compra »,
+now read as integer CLP: CLP has no decimals, so the fraction is dropped. Every other column keeps
+what SII sent, so a foreign-currency or UF monto keeps its decimals (#307).
+
+**DJ 1922 reads.** In some años, `sii f22 terceros <año>` failed with « Scraper roto: un
+encabezado de 53 posiciones en una grilla de 52 », and `--dj 1922` with « el detalle trae 2
+grillas ». SII emits that DJ's resumen headers one slot off (a filler missing under a rowspan, a
+colspan one column too wide) and adds an empty « SECCION C » grid to the detalle. The headers are
+now laid out the way a browser lays out SII's table, and a grid without rows is skipped. Any other
+mismatch is still « scraper roto », including a row that misses a filler and adds one (#308).
+
+A MINOR: one addition (the MCP resource and handshake `instructions`) and two fixes. Nothing
+breaks.
 
 ## 0.23.1 — 2026-11-20 — La condonación
 

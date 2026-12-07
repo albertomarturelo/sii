@@ -9,6 +9,21 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.24.0 — 2026-12-07
+
+### Added
+
+- **Handshake `instructions` and a new resource, `sii://issues/guide`** (#304, ADR-037). The
+  server tells a model, in three lines, which error kinds are likely bugs and where to read how
+  to draft an issue; the resource serves `issue-guide.md` from the installed package (now in
+  `files`). The model only drafts, without the user's data; the user publishes.
+
+### Fixed
+
+- **`f22_terceros` returns the « Compra de vehículos » monto (ítem 40) as a number** (#307), integer CLP
+  (`123456`), instead of the text SII prints (`"123456.78"`).
+- **`f22_terceros` reads the DJ 1922** (#308), which failed with « Scraper roto » in some años.
+
 ## 0.23.1 — 2026-11-20
 
 ### Fixed
