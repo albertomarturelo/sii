@@ -4,6 +4,21 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.24.0 — 2026-12-07
+
+### Fixed
+
+- **The ítem 40 monto of `fetchF22TercerosResumen` / `fetchF22TercerosDetalle` is a number
+  (#307).** SII prints « Monto en que se Compró el vehículo » / « Monto de la compra » with a dot
+  decimal (`"123456.78"` shape), which the es-CL rule did not match, so `valor` was a string.
+  Those two columns, by exact header path, now read as integer CLP in either format. Every other
+  column keeps what SII sent.
+- **The DJ 1922 grids parse (#308).** Header cells are placed as an HTML table lays them out: a
+  labelled cell skips a slot a rowspan above holds, a row that ends early is completed by those
+  slots, and span parts past the grid are dropped. A row that misses a filler AND places a null
+  cell on a free slot is « scraper roto », like any other width mismatch. A detalle grid without
+  a `dato` row (DJ 1922's empty « SECCION C ») is skipped; two grids with rows still fail.
+
 ## 0.23.1 — 2026-11-20
 
 ### Fixed
