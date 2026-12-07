@@ -214,6 +214,56 @@ describe('F22 terceros facade (fake session, synthetic grids, no SII)', () => {
     ]);
   });
 
+  it('a dot-decimal monto (ítem 40, observed) is CLP: the fraction is dropped; nothing else moves', async () => {
+    const labels = [
+      'Monto en que se Compró el vehículo',
+      'Monto Total',
+      'Monto miles',
+      'Monto texto',
+      'Tasa',
+      'Formulario',
+      'Modelo Vehiculo',
+      'Monto Exento',
+    ];
+    const values = ['123456.78', '1.234', '12,5', '1.2345', '12.5', '0040', 'MODELO SD 1.5', '0.9'];
+    const s = session({
+      listDetalle: {
+        DETALLE: {
+          detalle: grid(
+            [
+              row(
+                'cabecera',
+                labels.map((l) => c(l)),
+              ),
+              row(
+                'dato',
+                values.map((v) => c(v)),
+              ),
+            ],
+            1,
+          ),
+        },
+      },
+    });
+    const page = await fetchF22TercerosDetalle(s, {
+      rut: RUT,
+      anio: ANIO,
+      dj: '40',
+      pagina: 1,
+      propio: PROPIO,
+    });
+    expect(page.filas[0]?.campos.map((f) => f.valor)).toEqual([
+      123456, // dot-decimal under a « monto » label ⇒ integer CLP
+      1234, // es-CL thousands, as before
+      12.5, // es-CL decimal comma, as before
+      '1.2345', // four decimals: not a monto shape, left as SII sent it
+      '12.5', // a dot-decimal outside a « monto » column stays text
+      '0040',
+      'MODELO SD 1.5',
+      0,
+    ]);
+  });
+
   it('a row of a different width is "scraper roto", never a shifted row', async () => {
     const short = row('dato', Object.values(dato('1', '2', '3').fila).slice(1));
     const s = session({

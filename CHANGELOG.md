@@ -23,6 +23,9 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Fixed** — `f22 terceros`: the « Compra de vehículos » monto (ítem 40), which SII prints with
+  a dot decimal (`123456.78`), is now a number in CLP without decimals (`123456`), not text.
+
 - **Added** — the MCP server sends `instructions` at the handshake and serves a new resource,
   `sii://issues/guide`: when an error or a missing capability is worth an issue on the repo, and
   how to draft one without the user's data. The model only drafts; the user publishes (#304).
