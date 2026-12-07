@@ -210,23 +210,34 @@ function columnas(headers: readonly Row[], width: number): Columna[] {
   // under a rowspan, e.g. `null{c3}`) is that slot's filler and paints nothing.
   //
   // Cells are placed the way a browser lays out an HTML table, because SII's own page does and
-  // SII does not always emit every filler. Observed on DJ 1922's resumen (2026-12-06): rows 1–4 omit the filler under « Monto Inversión en Cuotas » (rowspan 5), so
-  // their last labels would sit one slot left. A labelled cell therefore skips a slot that a
-  // rowspan from above already holds, and a row that ends early is completed by those slots.
-  // The same header's last colspan (« Determinación del Beneficio », c3 over two columns) runs
-  // one slot past the data: span parts past the grid are dropped. Any other width is still
-  // "scraper roto".
+  // SII does not always emit every filler. Observed on DJ 1922's resumen (2026-12-06): rows 1–4
+  // omit the filler under « Monto Inversión en Cuotas » (rowspan 5), so their last labels would
+  // sit one slot left. A labelled cell therefore skips a slot that a rowspan from above already
+  // holds, and a row that ends early is completed by those slots. The same header's last colspan
+  // (« Determinación del Beneficio », c3 over two columns) runs one slot past the data: span parts
+  // past the grid are dropped.
+  //
+  // A row that is missing a filler must place every null cell it does emit on a held slot (true
+  // of every DJ 1922 row). A null cell on a free slot in such a row means a filler went missing
+  // AND a cell was added elsewhere: the count still adds up, but the labels may be shifted, so it
+  // is "scraper roto", like any other width.
   const painted: (string | null)[][] = body.map(() => new Array<string | null>(width).fill(null));
   const covered: Set<number>[] = body.map(() => new Set<number>());
   body.forEach((cells, r) => {
     const held = covered[r] ?? new Set<number>();
     let slot = 0;
     let overrun = false; // a cell other than a span part placed past the grid
+    let missing = false; // a held slot without its filler
+    let stray = false; // a null cell on a slot no rowspan holds
     for (const cell of cells) {
       const label = cell.esParteDeSpan ? null : text(cell.value);
       // Only a labelled cell skips a held slot: a null cell or a span part there is its filler.
-      while (label !== null && held.has(slot)) slot++;
+      while (label !== null && held.has(slot)) {
+        missing = true;
+        slot++;
+      }
       if (slot >= width && !cell.esParteDeSpan) overrun = true;
+      if (!cell.esParteDeSpan && label === null && !held.has(slot)) stray = true;
       if (label !== null) {
         for (let dr = 0; dr < (cell.rowspan ?? 1) && r + dr < body.length; dr++) {
           for (let dc = 0; dc < (cell.colspan ?? 1) && slot + dc < width; dc++) {
@@ -238,10 +249,14 @@ function columnas(headers: readonly Row[], width: number): Columna[] {
       }
       slot++;
     }
-    while (held.has(slot)) slot++;
+    while (held.has(slot)) {
+      missing = true;
+      slot++;
+    }
     if (overrun || slot < width) {
       throw roto(`un encabezado de ${slot} posiciones en una grilla de ${width}`);
     }
+    if (missing && stray) throw roto('un encabezado sin un relleno y con una celda vacía de más');
   });
 
   const paths = Array.from({ length: width }, (_, p) => {

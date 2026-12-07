@@ -505,6 +505,47 @@ describe('F22 terceros facade (fake session, synthetic grids, no SII)', () => {
     expect(page.filas[0]?.campos).toEqual([{ columna: 'Monto', valor: 7 }]);
   });
 
+  it('a header row that ends before a rowspan above is completed by it (DJ 1922, observed)', async () => {
+    const s = session({
+      listDetalle: {
+        DETALLE: {
+          detalle: grid(
+            [
+              row('cabecera', [c('Monto', { c: 2 }), part(), c('Total', { r: 2 })]),
+              // no filler under « Total », and it is the last column
+              row('cabecera', [c('Compra'), c('Venta')]),
+              row('dato', [c('1'), c('2'), c('3')]),
+            ],
+            1,
+          ),
+        },
+      },
+    });
+    const page = await fetchF22TercerosDetalle(s, {
+      rut: RUT,
+      anio: ANIO,
+      dj: '1922',
+      pagina: 1,
+      propio: PROPIO,
+    });
+    expect(page.filas[0]?.campos).toEqual([
+      { columna: 'Monto › Compra', valor: 1 },
+      { columna: 'Monto › Venta', valor: 2 },
+      { columna: 'Total', valor: 3 },
+    ]);
+  });
+
+  it('a detalle whose grids are all empty (a page past the end) is 0 rows, not an error', async () => {
+    const vacia = (n: number) => grid([row('cabecera', [c('Monto')])], n);
+    const page = await fetchF22TercerosDetalle(
+      session({
+        listDetalle: { DETALLE: { detalle1: vacia(0) }, 'SECCION C': { detalle2: vacia(0) } },
+      }),
+      { rut: RUT, anio: ANIO, dj: '1922', pagina: 9, propio: PROPIO },
+    );
+    expect(page).toEqual({ registros: 0, filas: [] });
+  });
+
   describe('a changed shape is "scraper roto", never a guess', () => {
     const detalle = (data: unknown) =>
       fetchF22TercerosDetalle(session(data), {
@@ -550,6 +591,22 @@ describe('F22 terceros facade (fake session, synthetic grids, no SII)', () => {
           },
         }),
       ).rejects.toThrow(/encabezado de 3 posiciones en una grilla de 2/);
+    });
+
+    it('a header row missing a filler AND carrying an extra null cell', async () => {
+      // « B » (rowspan 2) loses its filler below, while a null cell shows up at slot 0, which
+      // nothing holds: the row still adds up to 3, but « C1 » may belong under « A ».
+      const headers = [
+        row('cabecera', [c('A'), c('B', { r: 2 }), c('C')]),
+        row('cabecera', [c(null), c('C1')]),
+      ];
+      await expect(
+        detalle({
+          listDetalle: {
+            DETALLE: { detalle: grid([...headers, row('dato', [c('1'), c('2'), c('3')])], 1) },
+          },
+        }),
+      ).rejects.toThrow(/sin un relleno y con una celda vacía de más/);
     });
 
     it('a detalle without `listDetalle`', async () => {
