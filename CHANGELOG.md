@@ -23,9 +23,19 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Fixed** — `f22 terceros`: the « Compra de vehículos » monto (ítem 40) keeps the decimals SII
-  prints (`123456.78`) instead of truncating them (`123456`, 0.24.0). Observed, that value is the
-  factura's total divided by 100, an SII-side error whose only evidence is those two digits.
+## 0.24.1 — 2026-12-07 — Los centavos
+
+A patch for one fix (#311).
+
+**The « Compra de vehículos » monto keeps its decimals.** 0.24.0 read the dot-decimal monto of
+SII's internal ítem 40 (`"123456.78"` shape) as integer CLP, dropping the fraction. A check against
+the factura showed that value is the factura's total, IVA included, divided by 100, while the
+factura itself validates at SII with the right total: an error on SII's side, whose only evidence is
+those two digits. `sii f22 terceros <año>`, `--dj 40` and MCP `f22_terceros` now return the number
+SII printed, decimals included (`123456.78`). The value is not rescaled either: a guessed ×100 would
+read 100 times too big the day SII starts printing `.00`. Every other column is unchanged.
+
+A PATCH: a fix only. Nothing is added and nothing breaks.
 
 ## 0.24.0 — 2026-12-07 — La grilla
 
