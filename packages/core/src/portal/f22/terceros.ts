@@ -126,11 +126,13 @@ const DD_MM_YYYY = /^(\d{2})-(\d{2})-(\d{4})$/;
 // thousands group, which always has three digits.
 const DOT_DECIMAL = /^-?(?:[1-9]\d*|0)\.\d{1,2}$/;
 // The ítem 40's monto columns, exactly: « Monto en que se Compró el vehículo » (detalle) and
-// « Monto de la compra » (resumen), as normalized header paths. That monto is the price paid in
-// CLP, which has no decimals, so its fraction is dropped (owner's rule). The rule is kept to
-// these two columns on purpose: other DJs carry montos in foreign currency or UF (DJ 1890's
-// « Moneda Extranjera » columns), whose decimals are real, and those keep what SII sent.
-const MONTO_CLP_ENTERO = new Set(['monto en que se compro el vehiculo', 'monto de la compra']);
+// « Monto de la compra » (resumen), as normalized header paths. Their dot-decimal is read as the
+// number SII printed, decimals INCLUDED. Observed, that value was the factura's total divided by
+// 100 (the factura itself validated at SII with the right total, 2026-12-07): SII's error, whose
+// evidence is exactly those two digits. So the value is neither truncated nor "repaired" by
+// guessing a scale (a repair would turn 100× too big the day SII starts printing `"….00"`). The
+// rule is kept to these two columns: elsewhere a dot-decimal stays the text SII sent.
+const MONTO_ITEM_40 = new Set(['monto en que se compro el vehiculo', 'monto de la compra']);
 
 function typed(v: unknown, columna: string): ValorTercero {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -138,12 +140,8 @@ function typed(v: unknown, columna: string): ValorTercero {
   if (s === null) return null;
   const d = DD_MM_YYYY.exec(s);
   if (d) return `${d[3]}-${d[2]}-${d[1]}`;
-  const clpEntero = MONTO_CLP_ENTERO.has(norm(columna));
-  if (ES_CL_NUMBER.test(s)) {
-    const n = asNumber(s);
-    return clpEntero && n !== null ? Math.trunc(n) : n;
-  }
-  if (clpEntero && DOT_DECIMAL.test(s)) return Math.trunc(Number(s));
+  if (ES_CL_NUMBER.test(s)) return asNumber(s);
+  if (DOT_DECIMAL.test(s) && MONTO_ITEM_40.has(norm(columna))) return Number(s);
   return s;
 }
 

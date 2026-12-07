@@ -23,6 +23,10 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Fixed** — `f22 terceros`: the « Compra de vehículos » monto (ítem 40) keeps the decimals SII
+  prints (`123456.78`) instead of truncating them (`123456`, 0.24.0). Observed, that value is the
+  factura's total divided by 100, an SII-side error whose only evidence is those two digits.
+
 ## 0.24.0 — 2026-12-07 — La grilla
 
 A minor release: the MCP server now tells a model how to draft an issue (#304, #306), and two

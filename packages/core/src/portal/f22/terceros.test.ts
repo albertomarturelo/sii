@@ -214,10 +214,10 @@ describe('F22 terceros facade (fake session, synthetic grids, no SII)', () => {
     ]);
   });
 
-  it('the ítem 40 monto is integer CLP in either format; no other column moves', async () => {
+  it('the ítem 40 monto is the number SII printed, decimals kept; no other column moves', async () => {
     const cols: [string, string, unknown][] = [
-      ['Monto en que se Compró el vehículo', '123456.78', 123456], // dot-decimal ⇒ integer CLP
-      ['Monto de la compra', '1.234,5', 1234], // the resumen's label; es-CL decimals dropped too
+      ['Monto en que se Compró el vehículo', '123456.78', 123456.78], // dot-decimal, kept exact
+      ['Monto de la compra', '1.234,5', 1234.5], // the resumen's label; es-CL as everywhere
       ['Monto Total', '1.234', 1234], // es-CL thousands, as before
       ['Monto Nominal Moneda Extranjera', '12,5', 12.5], // es-CL decimal, as before
       ['Monto en Moneda Extranjera', '12.50', '12.50'], // a dot-decimal elsewhere stays text
