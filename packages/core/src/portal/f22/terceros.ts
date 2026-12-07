@@ -121,14 +121,30 @@ function text(v: unknown): string | null {
 // string with a leading zero is a code, not an amount, so it stays a string.
 const ES_CL_NUMBER = /^-?(?:[1-9]\d{0,2}(?:\.\d{3})+|[1-9]\d*|0)(?:,\d+)?$/;
 const DD_MM_YYYY = /^(\d{2})-(\d{2})-(\d{4})$/;
+// A dot followed by ONE or TWO digits, no grouping: `"123456.78"`, how the ítem 40 (Compra de
+// vehículos) prints its monto, on SII's own page too (observed 2026-12-06). It cannot be an es-CL
+// thousands group, which always has three digits.
+const DOT_DECIMAL = /^-?(?:[1-9]\d*|0)\.\d{1,2}$/;
+// The ítem 40's monto columns, exactly: « Monto en que se Compró el vehículo » (detalle) and
+// « Monto de la compra » (resumen), as normalized header paths. That monto is the price paid in
+// CLP, which has no decimals, so its fraction is dropped (owner's rule). The rule is kept to
+// these two columns on purpose: other DJs carry montos in foreign currency or UF (DJ 1890's
+// « Moneda Extranjera » columns), whose decimals are real, and those keep what SII sent.
+const MONTO_CLP_ENTERO = new Set(['monto en que se compro el vehiculo', 'monto de la compra']);
 
-function typed(v: unknown): ValorTercero {
+function typed(v: unknown, columna: string): ValorTercero {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   const s = text(v);
   if (s === null) return null;
   const d = DD_MM_YYYY.exec(s);
   if (d) return `${d[3]}-${d[2]}-${d[1]}`;
-  return ES_CL_NUMBER.test(s) ? asNumber(s) : s;
+  const clpEntero = MONTO_CLP_ENTERO.has(norm(columna));
+  if (ES_CL_NUMBER.test(s)) {
+    const n = asNumber(s);
+    return clpEntero && n !== null ? Math.trunc(n) : n;
+  }
+  if (clpEntero && DOT_DECIMAL.test(s)) return Math.trunc(Number(s));
+  return s;
 }
 
 const norm = (s: string): string =>
@@ -290,7 +306,9 @@ function parseGrid(grid: Grid, propio: IdentidadPropia): CampoTercero[][] {
       .filter((c) => !OWN_IDENTITY_COLUMN.test(norm(c.path)))
       .map((c) => ({
         columna: c.path,
-        valor: c.rut ? joinRut(cells.slice(c.start, c.start + 3)) : typed(cells[c.start]?.value),
+        valor: c.rut
+          ? joinRut(cells.slice(c.start, c.start + 3))
+          : typed(cells[c.start]?.value, c.path),
       }))
       .filter((campo) => !isOwn(campo)),
   );

@@ -214,6 +214,46 @@ describe('F22 terceros facade (fake session, synthetic grids, no SII)', () => {
     ]);
   });
 
+  it('the ítem 40 monto is integer CLP in either format; no other column moves', async () => {
+    const cols: [string, string, unknown][] = [
+      ['Monto en que se Compró el vehículo', '123456.78', 123456], // dot-decimal ⇒ integer CLP
+      ['Monto de la compra', '1.234,5', 1234], // the resumen's label; es-CL decimals dropped too
+      ['Monto Total', '1.234', 1234], // es-CL thousands, as before
+      ['Monto Nominal Moneda Extranjera', '12,5', 12.5], // es-CL decimal, as before
+      ['Monto en Moneda Extranjera', '12.50', '12.50'], // a dot-decimal elsewhere stays text
+      ['Tasa', '12.5', '12.5'],
+      ['Formulario', '0040', '0040'],
+      ['Modelo Vehiculo', 'MODELO SD 1.5', 'MODELO SD 1.5'],
+    ];
+    const s = session({
+      listDetalle: {
+        DETALLE: {
+          detalle: grid(
+            [
+              row(
+                'cabecera',
+                cols.map(([l]) => c(l)),
+              ),
+              row(
+                'dato',
+                cols.map(([, v]) => c(v)),
+              ),
+            ],
+            1,
+          ),
+        },
+      },
+    });
+    const page = await fetchF22TercerosDetalle(s, {
+      rut: RUT,
+      anio: ANIO,
+      dj: '40',
+      pagina: 1,
+      propio: PROPIO,
+    });
+    expect(page.filas[0]?.campos.map((f) => f.valor)).toEqual(cols.map(([, , want]) => want));
+  });
+
   it('a row of a different width is "scraper roto", never a shifted row', async () => {
     const short = row('dato', Object.values(dato('1', '2', '3').fila).slice(1));
     const s = session({
