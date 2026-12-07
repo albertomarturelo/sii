@@ -9,6 +9,13 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.24.1 — 2026-12-07
+
+### Fixed
+
+- **`sii f22 terceros` returns the « Compra de vehículos » monto (ítem 40) with the decimals SII prints**
+  (#311), `123456.78` instead of the truncated `123456` of 0.24.0.
+
 ## 0.24.0 — 2026-12-07
 
 ### Fixed

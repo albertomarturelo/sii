@@ -4,6 +4,16 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.24.1 — 2026-12-07
+
+### Fixed
+
+- **The ítem 40 monto keeps the decimals SII prints (#311).** `fetchF22TercerosResumen` /
+  `fetchF22TercerosDetalle` read « Monto en que se Compró el vehículo » / « Monto de la compra »
+  as the number SII printed (`"123456.78"` ⇒ `123456.78`), no longer truncated (0.24.0). Observed,
+  the value is the factura's total divided by 100, an SII-side error whose only evidence is those
+  decimals; it is not rescaled. Every other column is unchanged.
+
 ## 0.24.0 — 2026-12-07
 
 ### Fixed
