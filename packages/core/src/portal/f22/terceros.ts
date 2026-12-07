@@ -207,22 +207,41 @@ function columnas(headers: readonly Row[], width: number): Columna[] {
   const body = isTitle ? rows.slice(1) : rows;
 
   // Paint each label over its colspan × rowspan rectangle. A null-valued cell (SII emits one
-  // under a rowspan, e.g. `null{c3}`) paints nothing.
+  // under a rowspan, e.g. `null{c3}`) is that slot's filler and paints nothing.
+  //
+  // Cells are placed the way a browser lays out an HTML table, because SII's own page does and
+  // SII does not always emit every filler. Observed on DJ 1922's resumen (2026-12-06): rows 1–4 omit the filler under « Monto Inversión en Cuotas » (rowspan 5), so
+  // their last labels would sit one slot left. A labelled cell therefore skips a slot that a
+  // rowspan from above already holds, and a row that ends early is completed by those slots.
+  // The same header's last colspan (« Determinación del Beneficio », c3 over two columns) runs
+  // one slot past the data: span parts past the grid are dropped. Any other width is still
+  // "scraper roto".
   const painted: (string | null)[][] = body.map(() => new Array<string | null>(width).fill(null));
+  const covered: Set<number>[] = body.map(() => new Set<number>());
   body.forEach((cells, r) => {
-    if (cells.length !== width) {
-      throw roto(`un encabezado de ${cells.length} posiciones en una grilla de ${width}`);
-    }
-    cells.forEach((cell, p) => {
+    const held = covered[r] ?? new Set<number>();
+    let slot = 0;
+    let overrun = false; // a cell other than a span part placed past the grid
+    for (const cell of cells) {
       const label = cell.esParteDeSpan ? null : text(cell.value);
-      if (label === null) return;
-      for (let dr = 0; dr < (cell.rowspan ?? 1) && r + dr < body.length; dr++) {
-        for (let dc = 0; dc < (cell.colspan ?? 1) && p + dc < width; dc++) {
-          const line = painted[r + dr];
-          if (line && line[p + dc] === null) line[p + dc] = label;
+      // Only a labelled cell skips a held slot: a null cell or a span part there is its filler.
+      while (label !== null && held.has(slot)) slot++;
+      if (slot >= width && !cell.esParteDeSpan) overrun = true;
+      if (label !== null) {
+        for (let dr = 0; dr < (cell.rowspan ?? 1) && r + dr < body.length; dr++) {
+          for (let dc = 0; dc < (cell.colspan ?? 1) && slot + dc < width; dc++) {
+            const line = painted[r + dr];
+            if (line && line[slot + dc] === null) line[slot + dc] = label;
+            if (dr > 0) covered[r + dr]?.add(slot + dc);
+          }
         }
       }
-    });
+      slot++;
+    }
+    while (held.has(slot)) slot++;
+    if (overrun || slot < width) {
+      throw roto(`un encabezado de ${slot} posiciones en una grilla de ${width}`);
+    }
   });
 
   const paths = Array.from({ length: width }, (_, p) => {
@@ -405,9 +424,13 @@ export async function fetchF22TercerosDetalle(
   if (!parsed.success) throw roto('el detalle no trae `listDetalle`');
   // One ítem answered under an EMPTY section key (`listDetalle[""]`), so iterate the keys.
   const grids = Object.values(parsed.data?.listDetalle ?? {}).flatMap((s) => Object.values(s));
-  const grid = grids[0];
+  // DJ 1922 answers a second grid, « SECCION C », with headers only and
+  // `cantRegistros: 0` (observed 2026-12-06). A grid without a `dato` row holds nothing, so it
+  // is skipped. Two grids WITH data are still "scraper roto": which one is the page is a guess.
+  const conDatos = grids.filter((g) => Object.values(g.tabla).some((r) => r.tipoCelda === 'dato'));
+  if (conDatos.length > 1) throw roto(`el detalle trae ${conDatos.length} grillas con datos`);
+  const grid = conDatos[0] ?? grids[0];
   if (grid === undefined) return { registros: 0, filas: [] };
-  if (grids.length > 1) throw roto(`el detalle trae ${grids.length} grillas`);
   return {
     registros: grid.cantRegistros ?? 0,
     filas: parseGrid(grid, params.propio).map(toFila),
