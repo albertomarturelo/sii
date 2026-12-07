@@ -26,6 +26,10 @@ Every decision behind a release is recorded as an ADR under
 - **Fixed** — `f22 terceros`: the « Compra de vehículos » monto (ítem 40), which SII prints with
   a dot decimal (`123456.78`), is now a number in CLP without decimals (`123456`), not text.
 
+- **Fixed** — `f22 terceros`: the DJ 1922 resumen and detalle, which failed
+  with « Scraper roto », now read. SII emits that grid's headers one slot off and adds an empty
+  second grid; both are read the way SII's own page shows them.
+
 - **Added** — the MCP server sends `instructions` at the handshake and serves a new resource,
   `sii://issues/guide`: when an error or a missing capability is worth an issue on the repo, and
   how to draft one without the user's data. The model only drafts; the user publishes (#304).
