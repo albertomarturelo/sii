@@ -340,3 +340,16 @@ rule to `CONVENTIONS.md` (ADR-007).
   review caught, and would have flagged the months before an account entered the regime. An
   unknown code or an unparseable date is "unknown", never "not obligated"; keep the activity
   rule as the fallback. A probe over `atributos` redacts `valor`: under `NOTI` it is the email.
+  **A registration that does not state the value is unknown, never « no » (#314).** One persona's
+  `SGPE` said « Categoría Contribuyente = 2 »; another's said only « PERSONA », and nothing else in
+  `DatosCntrNow` named the category. The issue asked for `false` whenever the atributos were read,
+  which would have told a honorarios persona « not segunda categoría » on no evidence. « No » needs
+  the registration to say something else (another category, a primera-categoría regime, no `SGPE`
+  in force); a registration that is silent stays `null`. The live probe, not the issue's wording,
+  decides what SII states.
+- **A structure probe prints an ALLOWLIST of named keys, never keys matched by a pattern (#314).**
+  A probe meant to show the category fields matched `/actividad|subtipo|…/` over `contribuyente`
+  and printed the inicio de actividades and the subtipo of the account into the session. Name the
+  keys to print; for the rest print only the key and its shape (`str(7)`, `null`). Mask a value
+  (letters → `a`, digits → `9`) before showing it, and show it only once the mask proves it holds
+  no identity.
