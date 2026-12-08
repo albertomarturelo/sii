@@ -33,8 +33,8 @@ import {
   writeSession,
 } from './session.js';
 import type { StoredSession } from './session.js';
-import { parseDatosCntrNow, regimenTributario } from './datos-cntr.js';
-import type { DatosCntr, RegimenTributario } from './datos-cntr.js';
+import { atributosCurados, parseDatosCntrNow, regimenTributario } from './datos-cntr.js';
+import type { AtributoCurado, DatosCntr, RegimenTributario } from './datos-cntr.js';
 import type { LoginBlockEntry } from './login-block.js';
 import {
   clearLoginBlock,
@@ -84,6 +84,15 @@ export interface AuthWhoami {
   /** The tax regime SII holds for the account, from the same `DatosCntrNow` (no extra request,
    *  #257): the derivation `alertas` uses, with unknown left `null`. */
   readonly regimen: RegimenTributario;
+  /** Only with `{ atributos: true }` (#314): SII's registrations the regime was derived from,
+   *  curated (code, start, in force, `SGPE`'s `valor`); `null` when they were not read. */
+  readonly atributos?: readonly AtributoCurado[] | null;
+}
+
+/** `whoami` options. */
+export interface WhoamiOptions {
+  /** Also return the curated `atributos` behind `regimen` (#314). Same read, no extra request. */
+  readonly atributos?: boolean;
 }
 
 /** The www2 APP-SESSION layer as reported by status (ADR-026). LOCAL: `authenticated` means the
@@ -744,7 +753,7 @@ export async function statusRefresh(runtime: Runtime): Promise<AuthIdentityRefre
  *  operate pointer (no `--rut`). The audit records ONLY that a whoami read happened
  *  (keyed by rut) — never the razón social / email VALUES: that PII stays off the
  *  receipt, the LLM-facing MCP description declares the exposure instead (ADR-006). */
-export async function whoami(runtime: Runtime): Promise<AuthWhoami> {
+export async function whoami(runtime: Runtime, options: WhoamiOptions = {}): Promise<AuthWhoami> {
   return withSession(runtime, async (s) => {
     if (landedOnLoginHost(await s.goto(HOSTS.miSii))) {
       throw new SessionExpiredError();
@@ -759,6 +768,7 @@ export async function whoami(runtime: Runtime): Promise<AuthWhoami> {
       nombre: identity.nombre,
       email,
       regimen: regimenTributario(datos),
+      ...(options.atributos === true && { atributos: atributosCurados(datos) }),
     };
   });
 }

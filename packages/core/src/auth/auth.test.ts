@@ -627,12 +627,13 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
       accountType: 'persona',
       nombre: 'Juan Sintético Pérez Soto',
       email: 'sintetico@example.cl',
-      // No regime code among its atributos, so neither category is proven (#257).
+      // Atributos read, no regime code and no SGPE: not segunda categoría (#314), and no
+      // primera-categoría regime to start an obligation from (#257).
       regimen: {
         inicioActividades: '2010-01-01',
         terminoGiro: null,
         obligadoF29Desde: null,
-        segundaCategoria: null,
+        segundaCategoria: false,
         diaF29: 12,
       },
     });
@@ -749,6 +750,47 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
       terminoGiro: '2025-12-31',
       segundaCategoria: null,
     });
+  });
+
+  it('atributos: only on request, curated, and never the default output (#314)', async () => {
+    const rt = makeRuntime(
+      liveDriver(
+        conRegimen({ fechaInicioActividades: '2026-03-26 00:00:00.0' }, [
+          {
+            rut: 96500000,
+            dv: '3',
+            atrCodigo: 'NOTI',
+            descAtrCodigo: 'NOTIFICACION',
+            fechaInicio: '26-03-2026',
+            fechaTermino: null,
+            eliminado: null,
+            valor: 'notifica@example.cl',
+          },
+          { atrCodigo: 'XXXX', fechaInicio: '01-04-2026', fechaTermino: null, eliminado: null },
+        ]),
+      ),
+    );
+    await login(rt);
+    expect(await whoami(rt)).not.toHaveProperty('atributos');
+    const who = await whoami(rt, { atributos: true });
+    expect(who.atributos).toEqual([
+      { codigo: 'NOTI', fechaInicio: '2026-03-26', activo: true },
+      { codigo: 'XXXX', fechaInicio: '2026-04-01', activo: true },
+    ]);
+    // An unobserved code is listed, not guessed: no regime, and not segunda categoría.
+    expect(who.regimen.obligadoF29Desde).toBeNull();
+    expect(who.regimen.segundaCategoria).toBe(false);
+    const out = JSON.stringify(who) + JSON.stringify((rt.audit as RecordingAuditSink).entries);
+    expect(out).not.toContain('notifica@example.cl');
+    expect(out).not.toContain('NOTIFICACION');
+  });
+
+  it('atributos not read: null, and segundaCategoria stays unknown (#314)', async () => {
+    const rt = makeRuntime(liveDriver(conRegimen({}, 'not-an-array')));
+    await login(rt);
+    const who = await whoami(rt, { atributos: true });
+    expect(who.atributos).toBeNull();
+    expect(who.regimen.segundaCategoria).toBeNull();
   });
 
   it('audit records ONLY the rut — never the razón social / email values (PII off the receipt)', async () => {

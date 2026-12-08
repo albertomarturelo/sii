@@ -120,9 +120,11 @@ export interface RegimenTributario {
    *  set (the bound `alertas` applies). `null` when either is unknown or no such regime is in
    *  force. */
   readonly obligadoF29Desde: string | null;
-  /** `true`: segunda categoría only (SII's `SGPE` registration says so). `false`: a
-   *  primera-categoría regime is in force. `null`: neither is proven, or `atributos` was not
-   *  read; an unrecognised `SGPE` text (e.g. both categories) is `null` too. */
+  /** `true`: segunda categoría only (an active `SGPE` registration says exactly « = 2 »).
+   *  `false`: `atributos` was read and says otherwise (a primera-categoría regime in force, an
+   *  active `SGPE` naming another category such as « = 1 y 2 », or no active `SGPE` at all).
+   *  `null`: `atributos` was not read, or an active `SGPE` does not state the category (its
+   *  `valor` is just « PERSONA » on some accounts). #314 tells « no » from « could not read ». */
   readonly segundaCategoria: boolean | null;
   /** The F29 due day: `autorizadoDeclararDia20` `"S"` ⇒ 20, `"N"` ⇒ 12, anything else `null`. */
   readonly diaF29: 12 | 20 | null;
@@ -146,12 +148,16 @@ const REGIMEN_PRIMERA_CATEGORIA = new Set([
 // emisor (ayudas/nuevos_contribuyentes/boleta-honorarios.html, read 2026-10-29). SII registers the
 // category in the `SGPE` atributo's `valor`, observed 2026-10-23 on a honorarios-only persona as
 // « Tipo contribuyente=1 y Categoría Contribuyente = 2 » (re-observed 2026-11-18, #257). Only that
-// exact category counts: « = 1 y 2 » or any other text is unknown. `valor` is read for SGPE only:
+// exact category counts: « = 1 y 2 » is another category. On another honorarios persona `valor`
+// is only « PERSONA » (observed 2026-12-07, #314), the category stated nowhere in DatosCntrNow:
+// that is unknown, never « no ». `valor` is read for SGPE only:
 // under NOTI it is the email. SII's own `valor` carries three U+001A where the « í » goes, and two
 // spaces before the « y » (observed 2026-10-29, live #245). That is in SII's body, not a decoding
 // artefact: a TextDecoder never yields U+001A (an undecodable byte becomes U+FFFD, #224). So
 // whatever stands for the accent is accepted; the anchor on « = 2 » keeps « = 1 y 2 » out.
 const SEGUNDA_CATEGORIA = /Categor\S*a\s+Contribuyente\s*=\s*2\s*$/i;
+// The category stated at all, whichever it is.
+const CATEGORIA = /Categor\S*a\s+Contribuyente\s*=/i;
 
 /** YYYY-MM-DD for a real calendar date, else null. */
 function fecha(y: number, m: number, d: number): string | null {
@@ -194,16 +200,15 @@ function obligadoF29Desde(inicio: string | null, atributos: readonly Atributo[])
 function segundaCategoria(atributos: readonly Atributo[] | null | undefined): boolean | null {
   if (!atributos) return null; // not read: unknown, never "no"
   if (atributos.some(primeraCategoria)) return false;
-  const sgpe = atributos.some((a) => {
-    const valor = a['valor'];
-    return (
-      a.atrCodigo?.trim() === 'SGPE' &&
-      activo(a) &&
-      typeof valor === 'string' &&
-      SEGUNDA_CATEGORIA.test(valor)
-    );
-  });
-  return sgpe ? true : null;
+  // Read: the active SGPE is all SII holds for the category (#314). One saying « = 2 » is a yes;
+  // one that does not state the category leaves it unknown; otherwise (another category, or no
+  // active SGPE) it is a « no ».
+  const valores = atributos
+    .filter((a) => a.atrCodigo?.trim() === 'SGPE' && activo(a))
+    .map((a) => (typeof a['valor'] === 'string' ? a['valor'] : ''));
+  if (valores.some((v) => SEGUNDA_CATEGORIA.test(v))) return true;
+  if (valores.some((v) => !CATEGORIA.test(v))) return null;
+  return false;
 }
 
 /** The regime, derived from the `DatosCntrNow` the caller already read: no request. */
@@ -220,4 +225,47 @@ export function regimenTributario(datos: DatosCntr | null): RegimenTributario {
     // `"S"` observed 2026-10-23 (empresa) and 2026-11-18 (persona, #257).
     diaF29: flag === 'S' ? 20 : flag === 'N' ? 12 : null,
   };
+}
+
+// --- The curated atributos (#314) ------------------------------------------------------------
+// What `regimenTributario` decided from, so a `null` can be explained: a code not observed yet, an
+// `SGPE` with another text, or atributos not read. Each entry repeats the own RUT and `NOTI`'s
+// `valor` is the email, so only the code, its start, whether it is in force and `SGPE`'s `valor`
+// are curated; every other field stays out.
+
+/** One of SII's registrations for the account, curated. */
+export interface AtributoCurado {
+  /** `atrCodigo`, trimmed (`14D1`, `SGPE`, …); `null` when SII sent none. */
+  readonly codigo: string | null;
+  /** `fechaInicio` as YYYY-MM-DD; `null` when absent or not `DD-MM-YYYY`. */
+  readonly fechaInicio: string | null;
+  /** No `fechaTermino` and not `eliminado`: the registration is in force. */
+  readonly activo: boolean;
+  /** `SGPE` only: its `valor` with whitespace runs collapsed and each run of control characters
+   *  (SII writes three U+001A where « Categoría »'s « í » goes) shown as one U+FFFD, i.e. what
+   *  the category pattern reads. Absent for every other code. */
+  readonly valor?: string;
+}
+
+function normalizarValor(valor: string): string {
+  return valor
+    .replace(/\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f]+/g, '\ufffd')
+    .trim();
+}
+
+/** The account's atributos, curated, in SII's order; `null` when they were not read. */
+export function atributosCurados(datos: DatosCntr | null): readonly AtributoCurado[] | null {
+  const atributos = datos?.atributos;
+  if (!atributos) return null;
+  return atributos.map((a) => {
+    const codigo = a.atrCodigo?.trim() || null;
+    const valor = a['valor'];
+    return {
+      codigo,
+      fechaInicio: fechaAtributo(a.fechaInicio),
+      activo: activo(a),
+      ...(codigo === 'SGPE' && typeof valor === 'string' && { valor: normalizarValor(valor) }),
+    };
+  });
 }

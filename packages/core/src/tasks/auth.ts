@@ -12,6 +12,8 @@ import type {
   LoginOptions,
   LoginSource,
   RegimenTributario,
+  AtributoCurado,
+  WhoamiOptions,
 } from '../auth/index.js';
 import type { Runtime } from '../seams/index.js';
 
@@ -70,8 +72,8 @@ export function statusRefresh(runtime: Runtime): Promise<AuthIdentityRefresh> {
 
 /** whoami — the authenticated principal's own razón social/nombre + email (own PII).
  *  Live portal read; session-keyed (ignores the operate pointer). */
-export function whoami(runtime: Runtime): Promise<AuthWhoami> {
-  return auth.whoami(runtime);
+export function whoami(runtime: Runtime, options: WhoamiOptions = {}): Promise<AuthWhoami> {
+  return auth.whoami(runtime, options);
 }
 
 export type {
@@ -86,4 +88,6 @@ export type {
   LoginOptions,
   LoginSource,
   RegimenTributario,
+  AtributoCurado,
+  WhoamiOptions,
 };

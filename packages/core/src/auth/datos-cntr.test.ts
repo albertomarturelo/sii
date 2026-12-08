@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDatosCntrNow, regimenTributario } from './datos-cntr.js';
+import { atributosCurados, parseDatosCntrNow, regimenTributario } from './datos-cntr.js';
 import type { DatosCntr } from './datos-cntr.js';
 
 // Synthetic Mi SII HTML: the inline DatosCntrNow literal surrounded by the real page's
@@ -118,7 +118,7 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(regimenTributario(d({}, [regimen14D('01-05-2026')])).obligadoF29Desde).toBeNull();
     const ended = regimen14D('01-05-2026', { fechaTermino: '01-06-2026' });
     expect(regimenTributario(d(inicio, [ended])).obligadoF29Desde).toBeNull();
-    expect(regimenTributario(d(inicio, [ended])).segundaCategoria).toBeNull();
+    expect(regimenTributario(d(inicio, [ended])).segundaCategoria).toBe(false);
     const deleted = regimen14D('01-05-2026', { eliminado: 'S' });
     expect(regimenTributario(d(inicio, [deleted])).obligadoF29Desde).toBeNull();
     expect(regimenTributario(d(inicio, [regimen14D('2026-05-01')])).obligadoF29Desde).toBeNull();
@@ -127,27 +127,32 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(regimenTributario(d(inicio, both)).obligadoF29Desde).toBeNull();
   });
 
-  it('segundaCategoria: SGPE category 2 is true, « = 1 y 2 » and an ended SGPE are unknown', () => {
+  it('segundaCategoria tells « no » (atributos read) from « could not read » (#314)', () => {
     const sgpe = (valor: string, extra: Record<string, unknown> = {}) => [
       { atrCodigo: 'SGPE', fechaInicio: '01-01-2020', valor, ...extra },
     ];
     const cat2 = 'Tipo contribuyente=1 y Categoría Contribuyente = 2';
-    expect(regimenTributario(d({}, sgpe(cat2))).segundaCategoria).toBe(true);
-    expect(
-      regimenTributario(d({}, sgpe('Tipo contribuyente=1 y Categoría Contribuyente = 1 y 2')))
-        .segundaCategoria,
-    ).toBeNull();
-    expect(
-      regimenTributario(d({}, sgpe(cat2, { fechaTermino: '01-01-2021' }))).segundaCategoria,
-    ).toBeNull();
-    // A primera-categoría regime in force wins: it is a proven « no ».
-    expect(
-      regimenTributario(d({}, [...sgpe(cat2), regimen14D('01-01-2021')])).segundaCategoria,
-    ).toBe(false);
-    // Read but holding neither: unknown.
-    expect(
-      regimenTributario(d({}, [{ atrCodigo: 'NOTI', valor: 'x@example.cl' }])).segundaCategoria,
-    ).toBeNull();
+    const seg = (atributos?: unknown) => regimenTributario(d({}, atributos)).segundaCategoria;
+    // Not read: absent, or a shape the schema drops.
+    expect(seg()).toBeNull();
+    expect(seg('otra forma')).toBeNull();
+    // Read with no SGPE at all (an empty list included): « no ».
+    expect(seg([])).toBe(false);
+    expect(seg([{ atrCodigo: 'NOTI', valor: 'x@example.cl' }])).toBe(false);
+    // SGPE « = 2 »: yes; « = 1 y 2 » is not segunda categoría only.
+    expect(seg(sgpe(cat2))).toBe(true);
+    expect(seg(sgpe('Tipo contribuyente=1 y Categoría Contribuyente = 1 y 2'))).toBe(false);
+    expect(seg(sgpe('Tipo contribuyente=1 y Categoría Contribuyente = 1'))).toBe(false);
+    // A « = 2 » wins over another active SGPE that does not state the category.
+    expect(seg([...sgpe(cat2), ...sgpe('PERSONA')])).toBe(true);
+    // An active SGPE that does not state the category (observed « PERSONA », #314): unknown.
+    expect(seg(sgpe('PERSONA'))).toBeNull();
+    expect(seg([{ atrCodigo: 'SGPE', fechaInicio: '01-01-2020' }])).toBeNull();
+    // An SGPE no longer in force says nothing about today.
+    expect(seg(sgpe(cat2, { fechaTermino: '01-01-2021' }))).toBe(false);
+    expect(seg(sgpe(cat2, { eliminado: 'S' }))).toBe(false);
+    // A primera-categoría regime in force wins over an SGPE « = 2 ».
+    expect(seg([...sgpe(cat2), regimen14D('01-01-2021')])).toBe(false);
   });
 
   it('diaF29 reads "S" / "N" and leaves anything else unknown', () => {
@@ -166,5 +171,90 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(r.inicioActividades).toBeNull();
     expect(r.terminoGiro).toBeNull();
     expect(r.obligadoF29Desde).toBeNull();
+  });
+});
+
+describe('atributosCurados (#314) — what the regime was derived from', () => {
+  const d = (atributos?: unknown): DatosCntr | null =>
+    parseDatosCntrNow(
+      miSiiHtml(
+        JSON.stringify({
+          contribuyente: { rut: 11111111, dv: '1' },
+          ...(atributos !== undefined && { atributos }),
+        }),
+      ),
+    );
+
+  it('null when the atributos were not read', () => {
+    expect(atributosCurados(null)).toBeNull();
+    expect(atributosCurados(d())).toBeNull();
+    expect(atributosCurados(d('otra forma'))).toBeNull();
+    expect(atributosCurados(d([]))).toEqual([]);
+  });
+
+  it('keeps code, start, in force and SGPE valor; leaves every other field out', () => {
+    // Shapes observed 2026-10-23 / 2026-11-18; values synthetic (no real PII).
+    const comun = {
+      rut: 11111111,
+      dv: '1',
+      fechaCreacion: '02-02-2020',
+      usuarioActivacion: 'USUARIO-SINTETICO',
+      usuarioDesactivacion: null,
+    };
+    const curados = atributosCurados(
+      d([
+        {
+          ...comun,
+          atrCodigo: ' 14D1 ',
+          descAtrCodigo: 'REGIMEN SINTETICO',
+          fechaInicio: '01-04-2026',
+          fechaTermino: null,
+          eliminado: null,
+          valor: 'S',
+        },
+        {
+          ...comun,
+          atrCodigo: 'NOTI',
+          descAtrCodigo: 'NOTIFICACION',
+          fechaInicio: '26-03-2026',
+          fechaTermino: null,
+          eliminado: null,
+          valor: 'notifica@example.cl',
+        },
+        {
+          ...comun,
+          atrCodigo: 'SGPE',
+          descAtrCodigo: 'PERSONA',
+          fechaInicio: '04-05-2020',
+          fechaTermino: '01-01-2021',
+          eliminado: null,
+          valor: 'Tipo contribuyente=1  y Categor\u001a\u001a\u001aa Contribuyente = 2 ',
+        },
+        { atrCodigo: null, fechaInicio: '2020-05-04' },
+      ]),
+    );
+    expect(curados).toEqual([
+      { codigo: '14D1', fechaInicio: '2026-04-01', activo: true },
+      { codigo: 'NOTI', fechaInicio: '2026-03-26', activo: true },
+      {
+        codigo: 'SGPE',
+        fechaInicio: '2020-05-04',
+        activo: false,
+        valor: 'Tipo contribuyente=1 y Categor\ufffda Contribuyente = 2',
+      },
+      { codigo: null, fechaInicio: null, activo: true },
+    ]);
+    const json = JSON.stringify(curados);
+    for (const fuera of [
+      '11111111',
+      'notifica@example.cl',
+      'REGIMEN SINTETICO',
+      'NOTIFICACION',
+      'USUARIO-SINTETICO',
+      '02-02-2020',
+      '"S"',
+    ]) {
+      expect(json).not.toContain(fuera);
+    }
   });
 });

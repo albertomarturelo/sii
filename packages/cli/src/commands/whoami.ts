@@ -15,8 +15,14 @@ export function registerWhoami(program: Command, runtime: Runtime): void {
         'inicio de actividades, término de giro, desde cuándo debe F29 todos los meses, si es ' +
         'segunda categoría y el día de vencimiento del F29. Lo desconocido sale como «—».',
     )
-    .action(async () => {
-      const res = await whoami(runtime);
+    .option(
+      '--atributos',
+      'Lista también los atributos del SII de los que sale el régimen: código, fecha de ' +
+        'inicio, si está vigente y, solo para SGPE, su texto (donde el SII registra la ' +
+        'categoría). Misma lectura.',
+    )
+    .action(async (opts: { atributos?: boolean }) => {
+      const res = await whoami(runtime, { atributos: opts.atributos === true });
       emit(res, () => {
         out(`RUT:   ${fmtRut(res.rut)}`);
         out(`Tipo:  ${res.accountType}`);
@@ -33,6 +39,17 @@ export function registerWhoami(program: Command, runtime: Runtime): void {
         ];
         const ancho = Math.max(...filas.map(([k]) => k.length)) + 1;
         for (const [k, v] of filas) out(`${`${k}:`.padEnd(ancho)} ${v ?? '—'}`);
+        if (res.atributos === undefined) return;
+        if (res.atributos === null) {
+          out('Atributos: no se pudieron leer');
+          return;
+        }
+        out(`Atributos (${res.atributos.length}):`);
+        for (const a of res.atributos) {
+          const vigencia = a.activo ? 'vigente' : 'no vigente';
+          const valor = a.valor === undefined ? '' : `  «${a.valor}»`;
+          out(`  ${a.codigo ?? '—'}  desde ${a.fechaInicio ?? '—'}  ${vigencia}${valor}`);
+        }
       });
     });
 }

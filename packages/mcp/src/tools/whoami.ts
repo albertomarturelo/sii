@@ -4,6 +4,7 @@
 // CONVENTIONS: a PII-surfacing task states its exposure). Session-keyed: the login
 // principal, not the operate pointer. The audit records the read (rut), never the values.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { whoami, type Runtime } from '@albertomarturelo/sii-core';
 import { toolText } from '../tool-helpers.js';
 
@@ -17,14 +18,22 @@ export function registerWhoamiTools(server: McpServer, runtime: Runtime): void {
         'razón social o nombre, y email. Útil para saber con qué cuenta se está trabajando. ' +
         'También `regimen`, lo que el SII registra para la cuenta: `inicioActividades` y ' +
         '`terminoGiro` (YYYY-MM-DD), `obligadoF29Desde` (YYYY-MM: desde ese mes debe F29 todos ' +
-        'los meses, también sin movimiento, hasta el mes de `terminoGiro` si lo hay), `segundaCategoria` (true: solo honorarios, debe F29 ' +
-        'solo en los meses con retención del emisor; false: régimen de primera categoría) y ' +
-        '`diaF29` (12 o 20). `null` es desconocido: no lo asumas. ' +
+        'los meses, también sin movimiento, hasta el mes de `terminoGiro` si lo hay), ' +
+        '`segundaCategoria` (true: solo honorarios, debe F29 solo en los meses con retención del ' +
+        'emisor; false: el SII no la registra así, p. ej. régimen de primera categoría) y ' +
+        '`diaF29` (12 o 20). `null` es desconocido: no lo asumas. Con `atributos: true` agrega ' +
+        '`atributos`, los registros del SII de los que sale el régimen (`codigo`, `fechaInicio`, ' +
+        '`activo` y, solo para SGPE, `valor`), útil para explicar un `null`; `null` si no se ' +
+        'pudieron leer. ' +
         'EXPONE PII PROPIA del usuario (nombre/razón social + email) al modelo. Lectura en vivo ' +
-        'del principal de la sesión (ignora el puntero operate). No recibe argumentos.',
+        'del principal de la sesión (ignora el puntero operate).',
+      inputSchema: { atributos: z.boolean().optional() },
       // readOnly, but it DOES touch SII (a live session restore + portal read), like auth_logout.
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    () => toolText(async () => JSON.stringify(await whoami(runtime), null, 2)),
+    ({ atributos }) =>
+      toolText(async () =>
+        JSON.stringify(await whoami(runtime, { atributos: atributos === true }), null, 2),
+      ),
   );
 }

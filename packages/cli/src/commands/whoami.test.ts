@@ -75,4 +75,23 @@ describe('sii whoami command (fake runtime, no SII)', () => {
       },
     });
   });
+
+  it('whoami leaves the atributos out unless --atributos asks for them (#314)', async () => {
+    const rt = makeRuntime();
+    await seed(rt);
+    expect(await runJson(rt, 'whoami')).not.toHaveProperty('atributos');
+    expect(await runJson(rt, 'whoami', '--atributos')).toMatchObject({
+      atributos: [
+        {
+          codigo: 'SGPE',
+          fechaInicio: '2020-05-04',
+          activo: true,
+          valor: 'Tipo contribuyente=1 y Categoría Contribuyente = 2',
+        },
+      ],
+    });
+    const out = await run(rt, 'whoami', '--human', '--atributos');
+    expect(out).toContain('Atributos (1):');
+    expect(out).toContain('SGPE  desde 2020-05-04  vigente  «Tipo contribuyente=1');
+  });
 });
