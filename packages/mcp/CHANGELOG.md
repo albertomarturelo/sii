@@ -9,6 +9,18 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.25.0 — 2026-12-07
+
+### Added
+
+- **`whoami` takes `atributos: true`** (#314) to add the curated SII atributos the regime comes
+  from (`codigo`, `fechaInicio`, `activo`, `valor` for `SGPE`). Without it the result is unchanged.
+
+### Changed
+
+- **`whoami`'s `regimen.segundaCategoria` is `false` when SII's atributos say so** (#314), and
+  `null` only when they could not be read or `SGPE` does not state the category.
+
 ## 0.24.1 — 2026-12-07
 
 ### Fixed

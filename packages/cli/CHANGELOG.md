@@ -9,6 +9,18 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.25.0 — 2026-12-07
+
+### Added
+
+- **`sii whoami --atributos`** (#314) lists the SII atributos the regime comes from: código,
+  inicio, vigente and, for `SGPE` only, its text. The default output is unchanged.
+
+### Changed
+
+- **`sii whoami`'s « Segunda categoría » reads « no » when SII's atributos say so** (#314), and
+  « — » only when they could not be read or `SGPE` does not state the category.
+
 ## 0.24.1 — 2026-12-07
 
 ### Fixed
