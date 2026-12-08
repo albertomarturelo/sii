@@ -23,6 +23,14 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Added:** `whoami --atributos` (MCP `whoami` with `atributos: true`) lists the SII atributos the
+  regime comes from, curated: `codigo`, `fechaInicio`, `activo` and, for `SGPE` only, `valor`. The
+  default output is unchanged (#314).
+- **Changed:** `regimen.segundaCategoria` is now `false` when the atributos were read and say
+  otherwise (no active `SGPE`, another category, a primera-categoría regime), and `null` only when
+  they could not be read or the active `SGPE` does not state the category. A consumer that stored
+  `true` can clear it on a `false` (#314).
+
 ## 0.24.1 — 2026-12-07 — Los centavos
 
 A patch for one fix (#311).

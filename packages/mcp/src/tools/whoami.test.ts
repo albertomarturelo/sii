@@ -45,6 +45,20 @@ describe('@albertomarturelo/sii-mcp whoami tool (in-memory client, fake runtime,
     });
   });
 
+  it('whoami adds the curated atributos only when asked (#314)', async () => {
+    const rt = makeRuntime();
+    const client = await connect(rt);
+    await testing.seedSession(rt);
+    const sin = JSON.parse(toolText(await client.callTool({ name: 'whoami', arguments: {} })));
+    expect(sin).not.toHaveProperty('atributos');
+    const con = JSON.parse(
+      toolText(await client.callTool({ name: 'whoami', arguments: { atributos: true } })),
+    ) as { atributos: unknown; regimen: { segundaCategoria: unknown } };
+    // This persona's DatosCntrNow carries no atributos: not read, so both stay unknown.
+    expect(con.atributos).toBeNull();
+    expect(con.regimen.segundaCategoria).toBeNull();
+  });
+
   it('whoami is read-only', async () => {
     const client = await connect(makeRuntime());
     const { tools } = await client.listTools();

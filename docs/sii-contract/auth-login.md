@@ -94,7 +94,8 @@ remains future — CONVENTIONS: curated + raw for 30+ fields:
 
 `atributos[]` entries (observed 2026-10-23 on both accounts; read by `alertas` for the F29
 obligation, #208 / ADR-030 amendment). **PII:** every entry repeats the own `rut` / `dv`, and
-`valor` of `NOTI` is the notification email — core curates only `atrCodigo`, `fechaInicio` and the end markers.
+`valor` of `NOTI` is the notification email — core curates only `atrCodigo`, `fechaInicio`, the end markers
+and, for `SGPE` only, `valor`.
 
 | key | type | core reads | notes |
 | --- | --- | :---: | --- |
@@ -105,7 +106,7 @@ obligation, #208 / ADR-030 amendment). **PII:** every entry repeats the own `rut
 | `fechaCreacion` | string | | `DD-MM-YYYY` |
 | `fechaTermino` | null | ✓ | `null` on every entry observed; set ⇒ the registration ended |
 | `eliminado` | null | ✓ | `null` on every entry observed |
-| `valor` | string | | free per code (`"S"`, `"SIMPLIFICADA"`, `"."`); the email under `NOTI` |
+| `valor` | string | ✓ (`SGPE` only) | free per code (`"S"`, `"SIMPLIFICADA"`, `"."`); the email under `NOTI` |
 | `usuarioActivacion` / `usuarioDesactivacion` | string / null | | |
 
 Codes observed: empresa — `14D1` « REGIMEN PRO PYME GENERAL (14D) » (✓ `alertas`: a
@@ -113,7 +114,8 @@ primera-categoría regime ⇒ F29 due every month), `CPYM` « CONTABILIDAD REGIM
 `EMTP` « EMPRESA DE MENOR TAMANO », `FPYM` « FACTURADOR ELECTRONICO MIPYME », `NOTI`, `REGS`
 « CONTRIBUYENTE PERTENECE AL REGISTRO DE SOCIEDADES », `SGMI` « MICRO EMPRESA »; persona
 (honorarios) — `NOTI`, `SGPE` « PERSONA » (`valor` « Tipo contribuyente=1 y Categoría
-Contribuyente = 2 »; re-observed 2026-11-18). `valor` is read for `SGPE` only.
+Contribuyente = 2 »; re-observed 2026-11-18; on another persona `valor` is just « PERSONA »,
+2026-12-07). `valor` is read for `SGPE` only.
 
 ### The regime `whoami` and `alertas` share (#257)
 
@@ -121,8 +123,34 @@ Contribuyente = 2 »; re-observed 2026-11-18). `valor` is read for `SGPE` only.
 `inicioActividades`, `terminoGiro`, `obligadoF29Desde` (the later of the inicio and an observed
 primera-categoría regime's start), `segundaCategoria` and `diaF29`. Unknown is `null`; `alertas`
 applies its own defaults on top (day 20, not segunda categoría), so its behaviour did not change.
-`segundaCategoria` is `false` only with a primera-categoría regime in force, `true` only with the
-`SGPE` category 2, and `null` otherwise (`atributos` not read, or neither proven).
+`segundaCategoria` is `true` only with an active `SGPE` whose `valor` says exactly category « = 2 »
+(and no primera-categoría regime in force). It is `null` when `atributos` was not read (absent, or a
+shape the schema drops) or when an active `SGPE` does not state the category at all. It is `false`
+otherwise: an empty list, no active `SGPE` (an ended one included), an `SGPE` naming another
+category (« = 1 y 2 »), or a primera-categoría regime (#314). Until 0.24 every case but the regime
+read `null`, so « no » and « could not read » looked alike.
+
+**An `SGPE` that does not state the category (observed 2026-12-07, #314).** A second honorarios
+persona whose `regimen` read all `null` was probed live (structure only). Its active atributos are
+`NOTI` and `SGPE`, nothing else: no regime code, observed or not, so `obligadoF29Desde` is `null` by
+design. Its `SGPE` `valor` is the bare word « PERSONA » (the same as `descAtrCodigo`), not the
+« Tipo contribuyente=1 y Categoría Contribuyente = 2 » of the first persona. Nothing else in
+`DatosCntrNow` states the category: `segmentoCodigo` / `segmentoDescripcion` repeat `SGPE` /
+« PERSONA », and `tipoContribuyente*` / `subtipoContribuyente*` are catalog codes for the kind of
+taxpayer. So that account's category is unknown from Mi SII and reads `null`, not `false`: a
+« no » would be unproven. The issue's candidates (Pro Pyme Transparente 14 D N°8, Semi Integrado
+14 A) were not seen and `REGIMEN_PRIMERA_CATEGORIA` is unchanged.
+
+### The curated atributos (`whoami --atributos`, #314)
+
+On request, `whoami` also returns `atributos`: one entry per atributo, in SII's order, as
+`{ codigo, fechaInicio, activo, valor? }` (`atrCodigo` trimmed; `fechaInicio` as YYYY-MM-DD or
+`null`; `activo` = no `fechaTermino` and not `eliminado`; `valor` for `SGPE` only, whitespace runs
+collapsed and each run of control characters shown as one U+FFFD, i.e. what the category pattern
+reads). `null` when `atributos` was not read. No other atributo field (the own RUT, `descAtrCodigo`,
+`fechaCreacion`, the activation users, other codes' `valor`) and no other `DatosCntrNow` field. It
+is there to explain a `null` in `regimen`: a code not observed yet is listed, never guessed into
+`REGIMEN_PRIMERA_CATEGORIA`, which grows only with a citation.
 
 The issue's questions, from a structure-only probe (2026-11-18, persona, `valor` and
 `descAtrCodigo` redacted):
