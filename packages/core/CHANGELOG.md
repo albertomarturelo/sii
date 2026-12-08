@@ -4,6 +4,21 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.25.0 — 2026-12-07
+
+### Added
+
+- **`whoami(runtime, { atributos: true })` returns the curated `atributos` (#314)** behind
+  `regimen`: `{ codigo, fechaInicio, activo, valor? }` per atributo (`valor` for `SGPE` only,
+  normalised as the category pattern reads it), `null` when not read. New exported types
+  `AtributoCurado` and `WhoamiOptions`. Without the option the result is unchanged.
+
+### Changed
+
+- **`regimenTributario().segundaCategoria` is `false` when the atributos were read and say
+  otherwise (#314):** no active `SGPE`, an `SGPE` naming another category, or a primera-categoría
+  regime. `null` only when they were not read or the active `SGPE` does not state the category.
+
 ## 0.24.1 — 2026-12-07
 
 ### Fixed

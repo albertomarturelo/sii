@@ -23,13 +23,27 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `whoami --atributos` (MCP `whoami` with `atributos: true`) lists the SII atributos the
-  regime comes from, curated: `codigo`, `fechaInicio`, `activo` and, for `SGPE` only, `valor`. The
-  default output is unchanged (#314).
-- **Changed:** `regimen.segundaCategoria` is now `false` when the atributos were read and say
-  otherwise (no active `SGPE`, another category, a primera-categoría regime), and `null` only when
-  they could not be read or the active `SGPE` does not state the category. A consumer that stored
-  `true` can clear it on a `false` (#314).
+## 0.25.0 — 2026-12-07 — Los atributos
+
+A minor release: `whoami` shows what its `regimen` is derived from, and `segundaCategoria` tells
+« no » from « could not read » (#314).
+
+**`whoami --atributos`.** `sii whoami --atributos` (MCP `whoami` with `atributos: true`) adds
+`atributos`: the registrations SII holds for the account (`DatosCntrNow.atributos`), curated to
+`codigo`, `fechaInicio`, `activo` and, for `SGPE` only, its `valor`, which is where SII states the
+category. No other field leaves the core: each entry repeats the own RUT, and `NOTI`'s `valor` is
+the email. `null` when they were not read. Same read, no extra request, and the default output is
+unchanged. It explains a `null` in `regimen`: a regime code not observed yet is listed, never
+guessed.
+
+**`regimen.segundaCategoria` is `false` when SII says otherwise.** It used to be `null` in every
+case but a primera-categoría regime. It is now `true` for an active `SGPE` saying « = 2 »; `false`
+when the atributos were read and show no active `SGPE`, another category (« = 1 y 2 ») or a
+primera-categoría regime; and `null` only when they could not be read, or when the active `SGPE`
+does not state the category (observed live: its `valor` can be just « PERSONA »). A consumer that
+stored `true` can clear it on a `false`. `alertas` is unchanged.
+
+A MINOR: one addition (the option and its field) and one change of value. Nothing breaks.
 
 ## 0.24.1 — 2026-12-07 — Los centavos
 
