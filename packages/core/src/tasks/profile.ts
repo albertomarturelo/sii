@@ -5,7 +5,8 @@
 import { assertOperatingSelf, withSession } from '../auth/index.js';
 import { recordAudit } from '../audit/index.js';
 import { DEFAULT_SETTINGS } from '../config/index.js';
-import { NetworkError, ProfileError } from '../errors/index.js';
+import { AbortedError, NetworkError, ProfileError } from '../errors/index.js';
+import { checkAborted } from '../errors/abort.js';
 import {
   fetchActividadesTerminadas,
   fetchProfile,
@@ -36,8 +37,14 @@ export interface ProfileResult {
   readonly actividades: ActividadesEconomicas;
 }
 
-/** The session principal's registration as Mi SII states it: its addresses and actividades. */
-export async function profile(runtime: Runtime): Promise<ProfileResult> {
+/** The session principal's registration as Mi SII states it: its addresses and actividades.
+ *  `signal` lets an embedder with a deadline stop between the two SII calls (ADR-031): a cut
+ *  throws `AbortedError`, never a partial profile, and an already-aborted signal throws before
+ *  any session is opened. */
+export async function profile(
+  runtime: Runtime,
+  args: { signal?: AbortSignal | undefined } = {},
+): Promise<ProfileResult> {
   await assertOperatingSelf(
     runtime,
     (empresa) =>
@@ -48,16 +55,22 @@ export async function profile(runtime: Runtime): Promise<ProfileResult> {
       ),
   );
   const start = runtime.clock.now().getTime();
+  let llamadas = 0;
   try {
+    checkAborted(args.signal); // before the session: an expired deadline costs SII nothing
     const result = await withSession(runtime, async (session, ctx) => {
       const { direcciones, actividades } = await fetchProfile(session);
+      llamadas++;
+      checkAborted(args.signal); // before the pause, so a cut does not waste it
       await runtime.clock.sleep(pacingMs()); // two SII calls (ADR-004)
+      checkAborted(args.signal); // right before the next request
       // A failure of this second call loses only the ended activities (ADR-038); a dead session
       // (NotAuthenticated / SessionExpired) is not caught and aborts the whole read.
       let terminadas: readonly Actividad[] | null;
       let errorTerminadas: string | undefined;
       try {
         terminadas = await fetchActividadesTerminadas(session);
+        llamadas++;
       } catch (e) {
         if (!(e instanceof ProfileError || e instanceof NetworkError)) throw e;
         terminadas = null;
@@ -84,7 +97,12 @@ export async function profile(runtime: Runtime): Promise<ProfileResult> {
     });
     return result;
   } catch (e) {
-    recordAudit(runtime, { action: 'profile', result: 'failed' });
+    const result = e instanceof AbortedError ? 'aborted' : 'failed';
+    recordAudit(runtime, {
+      action: 'profile',
+      result,
+      ...(result === 'aborted' && { llamadas }),
+    });
     throw e;
   }
 }

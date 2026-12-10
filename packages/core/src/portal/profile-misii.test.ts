@@ -293,7 +293,11 @@ const TERMINADA = {
   fechaInicio: '2018-03-01 00:00:00.0',
   fechaTermino: '2021-12-31 00:00:00.0',
 };
-const historico = (list: unknown) => JSON.stringify({ numRegistros: 1, listHistoricoGiros: list });
+const historico = (list: unknown) =>
+  JSON.stringify({
+    numRegistros: Array.isArray(list) ? list.length : 0,
+    listHistoricoGiros: list,
+  });
 
 describe('fetchActividadesTerminadas (Mi SII opc=21; renderer shape, synthetic data)', () => {
   it("con-datos: POSTs SII's own form and reads an ended activity with its dates", async () => {
@@ -313,13 +317,39 @@ describe('fetchActividadesTerminadas (Mi SII opc=21; renderer shape, synthetic d
   });
 
   it('vacio: an empty or null list is « no registra información »', async () => {
-    expect(await fetchActividadesTerminadas(session(historico([])).s)).toEqual([]);
+    const vacia = JSON.stringify({ numRegistros: 0, listHistoricoGiros: [] });
+    expect(await fetchActividadesTerminadas(session(vacia).s)).toEqual([]);
     expect(await fetchActividadesTerminadas(session(historico(null)).s)).toEqual([]);
+  });
+
+  it('inesperado: numRegistros disagreeing with the list is an error', async () => {
+    const malo = JSON.stringify({ numRegistros: 2, listHistoricoGiros: [TERMINADA] });
+    await expect(fetchActividadesTerminadas(session(malo).s)).rejects.toThrow(
+      /dice 2 registros y envía 1/,
+    );
+    const sinCuenta = JSON.stringify({ listHistoricoGiros: [TERMINADA] });
+    expect(await fetchActividadesTerminadas(session(sinCuenta).s)).toHaveLength(1);
+    const nula = JSON.stringify({ numRegistros: 0, listHistoricoGiros: null });
+    expect(await fetchActividadesTerminadas(session(nula).s)).toEqual([]);
+  });
+
+  it('a body that is not JSON is never echoed (it can reach the model)', async () => {
+    const secreto = '<html>TEXTO DE LA PAGINA DEL SII</html>';
+    for (const p of [
+      fetchProfile(session(secreto).s),
+      fetchActividadesTerminadas(session(secreto).s),
+    ]) {
+      const err = await p.catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ProfileError);
+      expect((err as Error).message).not.toContain('TEXTO DE LA PAGINA');
+    }
   });
 
   it("inesperado: a row without the renderer's fields, or no list at all, is an error", async () => {
     await expect(
-      fetchActividadesTerminadas(session(historico([{ codigo: '1', descripcion: 'x' }])).s),
+      fetchActividadesTerminadas(
+        session(JSON.stringify({ listHistoricoGiros: [{ codigo: '1', descripcion: 'x' }] })).s,
+      ),
     ).rejects.toThrow(/tacnCodigo/);
     await expect(fetchActividadesTerminadas(session('{"numRegistros":0}').s)).rejects.toThrow(
       /listHistoricoGiros/,

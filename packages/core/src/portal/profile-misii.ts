@@ -218,9 +218,8 @@ export async function fetchProfile(session: PortalSession): Promise<ProfileData>
   try {
     json = JSON.parse(body);
   } catch {
-    throw new ProfileError(
-      `Scraper roto: Mi SII (datos del contribuyente) no respondió JSON: «${body.slice(0, 80)}».`,
-    );
+    // A fixed message: this text can reach the model (MCP), so nothing of SII's page is echoed.
+    throw new ProfileError('Scraper roto: Mi SII (datos del contribuyente) no respondió JSON.');
   }
   const env = Envelope.safeParse(json);
   if (!env.success || !isObj(json)) {
@@ -268,9 +267,12 @@ export async function fetchProfile(session: PortalSession): Promise<ProfileData>
 }
 
 // `opc=21` answer, the keys `call_giros_out` reads: `{ numRegistros, listHistoricoGiros }` (top
-// keys observed 2026-12-10; rows from the renderer only).
+// keys observed 2026-12-10; rows from the renderer only). `numRegistros` was an integer equal to
+// the list's length on `opc=20` and `opc=21` (observed 2026-12-10, a boolean check), so a
+// disagreement means the answer is not the one observed.
 const Historico = z
   .object({
+    numRegistros: z.number().nullable().optional(),
     listHistoricoGiros: z.array(z.unknown()).nullable().optional(),
     codigoResp: z.number().optional(),
     glosaRespuesta: z.string().nullable().optional(),
@@ -298,9 +300,8 @@ export async function fetchActividadesTerminadas(
   try {
     json = JSON.parse(body);
   } catch {
-    throw new ProfileError(
-      `Scraper roto: Mi SII (actividades eliminadas) no respondió JSON: «${body.slice(0, 80)}».`,
-    );
+    // A fixed message: it becomes `errorTerminadas`, which reaches the model (MCP).
+    throw new ProfileError('Scraper roto: Mi SII (actividades eliminadas) no respondió JSON.');
   }
   const env = Historico.safeParse(json);
   if (!env.success || !isObj(json)) {
@@ -308,7 +309,7 @@ export async function fetchActividadesTerminadas(
       'Scraper roto: la respuesta de Mi SII (actividades eliminadas) no tiene la forma observada.',
     );
   }
-  const { listHistoricoGiros, codigoResp, glosaRespuesta } = env.data;
+  const { listHistoricoGiros, numRegistros, codigoResp, glosaRespuesta } = env.data;
   if (codigoResp === CODIGO_SIN_SESION) {
     throw new SessionExpiredError(
       `Mi SII respondió «${glosaRespuesta ?? 'sin glosa'}»: la sesión no es válida. ` +
@@ -324,6 +325,12 @@ export async function fetchActividadesTerminadas(
     );
   }
   const filas = listHistoricoGiros ?? [];
+  if (typeof numRegistros === 'number' && numRegistros !== filas.length) {
+    throw new ProfileError(
+      `Scraper roto: Mi SII (actividades eliminadas) dice ${numRegistros} registros y envía ` +
+        `${filas.length}.`,
+    );
+  }
   if (!filas.every((f) => isObj(f) && ('tacnCodigo' in f || 'tacnDesc' in f))) {
     throw new ProfileError(
       'Scraper roto: una actividad eliminada de Mi SII no trae los campos que lee su página ' +

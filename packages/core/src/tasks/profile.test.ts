@@ -7,6 +7,7 @@ import {
 } from '../adapters/fake/index.js';
 import type { Runtime } from '../seams/index.js';
 import {
+  AbortedError,
   NetworkError,
   NotAuthenticatedError,
   ProfileError,
@@ -143,6 +144,37 @@ describe('profile (ADR-038; fakes, synthetic data, no SII)', () => {
       expect(r.actividades.vigentes).toHaveLength(1);
       expect(entries(rt)[0]).toMatchObject({ result: 'ok', incompleto: true });
     }
+  });
+
+  it('signal: an already-aborted one throws before contacting SII (ADR-031)', async () => {
+    const forms: string[] = [];
+    const rt = makeRuntime(forms);
+    await seed(rt);
+    const ac = new AbortController();
+    ac.abort(new Error('plazo (sintético)'));
+    await expect(profile(rt, { signal: ac.signal })).rejects.toBeInstanceOf(AbortedError);
+    expect(forms).toEqual([]);
+    expect(entries(rt)).toEqual([
+      expect.objectContaining({ action: 'profile', result: 'aborted', llamadas: 0 }),
+    ]);
+  });
+
+  it('signal: a cut between the two calls throws, never a partial profile', async () => {
+    const ac = new AbortController();
+    const forms: string[] = [];
+    const rt = makeRuntime(forms);
+    await seed(rt);
+    // Abort while the first call is answered: the pause and opc=21 must not happen.
+    const clock = rt.clock as FixedClock;
+    const origPush = forms.push.bind(forms);
+    forms.push = (...u: string[]) => {
+      if (forms.length === 0) ac.abort();
+      return origPush(...u);
+    };
+    await expect(profile(rt, { signal: ac.signal })).rejects.toBeInstanceOf(AbortedError);
+    expect(forms).toHaveLength(1);
+    expect(clock.slept).toEqual([]);
+    expect(entries(rt)[0]).toMatchObject({ result: 'aborted', llamadas: 1 });
   });
 
   it('a dead session on opc=21 aborts the whole read', async () => {

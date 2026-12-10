@@ -316,7 +316,7 @@ rule to `CONVENTIONS.md` (ADR-007).
   cut throws `AbortedError` (kind `aborted`, not a `SiiError`), never a partial result; the
   receipt says `aborted` and how far the task got. Writes never take a signal. The check is
   the internal `errors/abort.ts`, not a public export. Tasks adopt it on demand (`bteList`
-  first, #230).
+  first, #230; `profile`, #320).
 - **Pass SII's Spanish error messages through unchanged.** The user knows the
   domain; opaque translations waste their time. A scraper that can't find its
   selector raises a "scraper broken" error — never retry silently.

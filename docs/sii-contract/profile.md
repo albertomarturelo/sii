@@ -106,11 +106,18 @@ Row keys **from the renderer, not observed live**: `tacnCodigo`,
 `fechaTermino`. The renderer cuts each date to its first 10 characters and sorts with
 `dateOrderKey`, so both of its formats (`YYYY-MM-DD…`, `D-M-YYYY…`) are read; anything else is
 `null`. A row with neither `tacnCodigo` nor `tacnDesc`, or an answer without `listHistoricoGiros`,
-is « scraper roto ». `listHistoricoGiros: null` is « No registra información ».
+is « scraper roto ». `listHistoricoGiros: null` is « No registra información ». `numRegistros` was
+an integer equal to the list's length on `opc=20` and `opc=21` (observed 2026-12-10, checked as a
+boolean), so a `numRegistros` that disagrees with the list is « scraper roto » too.
 
 If this call fails (an SII error, a body not in this shape, the network), `terminadas` is `null`
-with `errorTerminadas`, and the rest of the profile stands. A dead session (`codigoResp -2`) aborts
-the whole read.
+with `errorTerminadas`, and the rest of the profile stands. That message reaches the model over
+the MCP, so it never echoes SII's body. A dead session (`codigoResp -2`) aborts the whole read.
+
+**Bounding the read (ADR-031).** `profile` takes an optional `signal` (an `AbortSignal`, library
+only: the CLI and the MCP pass none), checked before the session, before the pause and right
+before `opc=21`. A cut throws `AbortedError` (kind `aborted`), never a partial profile; the audit
+records `result: 'aborted'` and how many calls were made.
 
 ## Other options of the same CGI (not wired)
 
