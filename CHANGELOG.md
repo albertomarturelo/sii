@@ -23,10 +23,13 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `sii profile` (MCP `profile`) reads the account's registered addresses from Mi SII:
-  each with its código de sucursal, SII's own `tipo`, calle, número, depto, comuna, región and
-  `desde`. Session-keyed, one SII call, curated with no `raw`; it exposes the user's own
-  domicilio (#321, ADR-038).
+- **Added:** `sii profile` (MCP `profile`, core `profile`) reads what Mi SII registers for the
+  account: its `direcciones` (código de sucursal, SII's own `tipo`, calle, número, depto, comuna,
+  región, `desde`) and its `actividades` económicas (`glosa`, `vigentes`, `terminadas`, each with
+  `codigo`, `descripcion`, `categoria`, `afectaIva`, `fechaInicio`, `fechaTermino`). Session-keyed,
+  two paced SII calls, curated with no `raw`; `terminadas` is `null` (with `errorTerminadas`) when
+  its call fails. Core callers may pass `signal` (ADR-031). It exposes the user's own domicilio
+  (#321, #320, ADR-038).
 - **Changed:** `regimen.segundaCategoria` is `null`, no longer `false`, when the atributos hold no
   active `SGPE` (an empty list, or only an ended one): neither case was observed live, and nothing
   there states the category. `false` now needs the read to state it: a primera-categoría regime, or

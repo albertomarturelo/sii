@@ -7,7 +7,7 @@ SII's own client code. Decision: ADR-038. Every value below is **synthetic**: ad
 codes and dates are taxpayer data and never land here.
 
 Surface: `@albertomarturelo/sii-core` `portal/profile-misii.ts`, called by the `profile` task
-(`sii profile` / MCP `profile`) under `withSession`.
+(`sii profile` / MCP `profile`) under `withSession`: `opc=112`, a pause, then `opc=21`.
 
 ## Transport — the Mi SII JSON CGI, form-POST
 
@@ -43,7 +43,7 @@ Top level:
 | `descripcionError` | string | |
 | `sysdate` | null | |
 | `contribuyente` | object | required as proof of shape; not curated here (`whoami` reads the identity) |
-| `actEcos` | array | the vigente actividades (#320) |
+| `actEcos` | array | ✓ the vigente actividades (#320), below |
 | `direcciones` | array | ✓ below |
 | `representantes`, `socios`, `timbrajes` | array | never read (third parties, out of scope) |
 
@@ -73,9 +73,54 @@ Rules taken from SII's renderer:
   and the « Código Sucursal » column, so neither does the facade. **Not observed:** a second
   address or any `tipoDomicilio` other than `1 / DOMICILIO`. A new type is listed verbatim.
 
+`actEcos[]` entry (observed 2026-12-10; `completarDatosActividadesEconomicas` reads the ✓ ones):
+
+| key | observed type | curated as |
+| --- | --- | --- |
+| `codigo` | str (digits) | ✓ `codigo` |
+| `descripcion` | str | ✓ `descripcion` (the giro, verbatim) |
+| `categoriaTributaria` | str(1), e.g. `1` | ✓ `categoria`, verbatim |
+| `afectoIva` | str(1), `S` / `N` | ✓ `afectaIva`: `S` ⇒ true, `N` ⇒ false, else null |
+| `fechaInicio` | str(10), `DD-MM-YYYY` | ✓ `fechaInicio` as YYYY-MM-DD |
+| `codigoError` | number (`0` observed) | the « no registra » rule below |
+| `descripcionError` | str (« Contribuyente posee actividades económicas ») | dropped |
+
+Also `contribuyente.glosaActividad` (str) ⇒ `actividades.glosa`, verbatim: the line SII prints
+above the table.
+
+Rules taken from SII's renderer: a SINGLE entry whose `codigoError` is 1 means « No registra
+información » (SII's client compares the string `"1"`; the observed field is a number, so both
+are read); an empty or null list is the same. `actEcos` does not say which activity is the main
+one (SII's own comment: « el backend (actEcos) no informa hoy cuál actividad es la principal »).
+
+## Ended actividades — `opc=21`
+
+| | |
+| --- | --- |
+| request | `year=&opc=21&VIEW=1` (SII's own `call_option(21)`) |
+| response | `200 application/json`: `{ numRegistros, listHistoricoGiros }` (top keys observed 2026-12-10) |
+| renderer | `call_giros_out` (« Actividades económicas eliminadas ») |
+
+Row keys **from the renderer, not observed live**: `tacnCodigo`,
+`tacnDesc`, `categoriaTributaria`, `afectaIva` (note the spelling, not `afectoIva`), `fechaInicio`,
+`fechaTermino`. The renderer cuts each date to its first 10 characters and sorts with
+`dateOrderKey`, so both of its formats (`YYYY-MM-DD…`, `D-M-YYYY…`) are read; anything else is
+`null`. A row with neither `tacnCodigo` nor `tacnDesc`, or an answer without `listHistoricoGiros`,
+is « scraper roto ». `listHistoricoGiros: null` is « No registra información ». `numRegistros` was
+an integer equal to the list's length on `opc=20` and `opc=21` (observed 2026-12-10, checked as a
+boolean), so a `numRegistros` that disagrees with the list is « scraper roto » too.
+
+If this call fails (an SII error, a body not in this shape, the network), `terminadas` is `null`
+with `errorTerminadas`, and the rest of the profile stands. That message reaches the model over
+the MCP, so it never echoes SII's body. A dead session (`codigoResp -2`) aborts the whole read.
+
+**Bounding the read (ADR-031).** `profile` takes an optional `signal` (an `AbortSignal`, library
+only: the CLI and the MCP pass none), checked before the session, before the pause and right
+before `opc=21`. A cut throws `AbortedError` (kind `aborted`), never a partial profile; the audit
+records `result: 'aborted'` and how many calls were made.
+
 ## Other options of the same CGI (not wired)
 
 | `opc` | SII's label (`misii.min.js`) | answer key | status |
 | --- | --- | --- | --- |
 | `20` | « Direcciones CViewCarta » | `direccionesHistoricas[]` (`codigo`, `cmna`, `tdrccodigo`, `descripcion`, `dir`, `histevento`, `histfechaevento`, `evento`), plus `numRegistros` | row keys observed; deleted addresses of the last 6 years; deferred (ADR-038) |
-| `21` | « Giros / Actividades » | `listHistoricoGiros[]` (`tacnDesc`, `tacnCodigo`, `categoriaTributaria`, `afectaIva`, `fechaInicio`, `fechaTermino`, from `call_giros_out`), plus `numRegistros` | the ended activities (#320); row keys from the renderer, not observed |

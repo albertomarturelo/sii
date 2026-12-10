@@ -6,7 +6,14 @@ import {
   RecordingAuditSink,
 } from '../adapters/fake/index.js';
 import type { Runtime } from '../seams/index.js';
-import { NotAuthenticatedError, ProfileError } from '../errors/index.js';
+import {
+  AbortedError,
+  NetworkError,
+  NotAuthenticatedError,
+  ProfileError,
+  SessionExpiredError,
+} from '../errors/index.js';
+import type { FormRequest } from '../seams/index.js';
 import { initOperateState, setOperatingRut } from '../identity/index.js';
 import { writeSession } from '../auth/index.js';
 import { profile } from './profile.js';
@@ -18,7 +25,17 @@ const EMPRESA = '77777777-7';
 const BODY = JSON.stringify({
   codigoError: 0,
   descripcionError: 'OK',
-  contribuyente: { rut: '20000042', dv: '0' },
+  contribuyente: { rut: '20000042', dv: '0', glosaActividad: 'GLOSA SINTETICA' },
+  actEcos: [
+    {
+      codigoError: 0,
+      codigo: '999901',
+      descripcion: 'ACTIVIDAD SINTETICA',
+      categoriaTributaria: '1',
+      afectoIva: 'S',
+      fechaInicio: '01-04-2026',
+    },
+  ],
   direcciones: [
     {
       codigo: '00000012',
@@ -35,7 +52,22 @@ const BODY = JSON.stringify({
   ],
 });
 
-function makeRuntime(forms: string[] = []): Runtime {
+const HISTORICO = JSON.stringify({
+  numRegistros: 1,
+  listHistoricoGiros: [
+    {
+      tacnCodigo: '999903',
+      tacnDesc: 'TERMINADA SINTETICA',
+      categoriaTributaria: '1',
+      afectaIva: 'N',
+      fechaInicio: '2018-03-01 00:00:00.0',
+      fechaTermino: '2021-12-31 00:00:00.0',
+    },
+  ],
+});
+
+/** Answers by `opc`, as the CGI does; `opc21` overrides the ended-activities answer. */
+function makeRuntime(forms: string[] = [], opc21: () => string = () => HISTORICO): Runtime {
   return {
     clock: new FixedClock(new Date(2026, 11, 10, 12)),
     audit: new RecordingAuditSink(),
@@ -43,9 +75,9 @@ function makeRuntime(forms: string[] = []): Runtime {
     portal: new FakePortalDriver({
       restoreSession: {
         cookies: { TOKEN: 't' },
-        requestForm: (url) => {
+        requestForm: (url: string, options?: FormRequest) => {
           forms.push(url);
-          return BODY;
+          return options?.form?.['opc'] === '21' ? opc21() : BODY;
         },
       },
     }),
@@ -74,6 +106,82 @@ describe('profile (ADR-038; fakes, synthetic data, no SII)', () => {
     expect(r.rut).toBe(SELF);
     expect(r.direcciones).toHaveLength(1);
     expect(r.direcciones[0]).toMatchObject({ calle: 'CALLE FALSA', desde: '2026-03-26' });
+    expect(r.actividades).toEqual({
+      glosa: 'GLOSA SINTETICA',
+      vigentes: [expect.objectContaining({ codigo: '999901', fechaInicio: '2026-04-01' })],
+      terminadas: [
+        expect.objectContaining({
+          codigo: '999903',
+          afectaIva: false,
+          fechaTermino: '2021-12-31',
+        }),
+      ],
+    });
+  });
+
+  it('makes two paced SII calls: opc=112, then opc=21', async () => {
+    const forms: string[] = [];
+    const rt = makeRuntime(forms);
+    await seed(rt);
+    await profile(rt);
+    expect(forms).toHaveLength(2);
+    expect((rt.clock as FixedClock).slept).toHaveLength(1);
+    expect((rt.clock as FixedClock).slept[0]).toBeGreaterThan(0);
+  });
+
+  it('a failed opc=21 leaves terminadas unknown (null + why), never « none »', async () => {
+    for (const fail of [
+      () => '<html>caído</html>',
+      () => {
+        throw new NetworkError('sin red (sintético)', { host: 'h', causa: 'ECONNRESET' });
+      },
+    ]) {
+      const rt = makeRuntime([], fail);
+      await seed(rt);
+      const r = await profile(rt);
+      expect(r.actividades.terminadas).toBeNull();
+      expect(r.actividades.errorTerminadas).toBeTruthy();
+      expect(r.actividades.vigentes).toHaveLength(1);
+      expect(entries(rt)[0]).toMatchObject({ result: 'ok', incompleto: true });
+    }
+  });
+
+  it('signal: an already-aborted one throws before contacting SII (ADR-031)', async () => {
+    const forms: string[] = [];
+    const rt = makeRuntime(forms);
+    await seed(rt);
+    const ac = new AbortController();
+    ac.abort(new Error('plazo (sintético)'));
+    await expect(profile(rt, { signal: ac.signal })).rejects.toBeInstanceOf(AbortedError);
+    expect(forms).toEqual([]);
+    expect(entries(rt)).toEqual([
+      expect.objectContaining({ action: 'profile', result: 'aborted', llamadas: 0 }),
+    ]);
+  });
+
+  it('signal: a cut between the two calls throws, never a partial profile', async () => {
+    const ac = new AbortController();
+    const forms: string[] = [];
+    const rt = makeRuntime(forms);
+    await seed(rt);
+    // Abort while the first call is answered: the pause and opc=21 must not happen.
+    const clock = rt.clock as FixedClock;
+    const origPush = forms.push.bind(forms);
+    forms.push = (...u: string[]) => {
+      if (forms.length === 0) ac.abort();
+      return origPush(...u);
+    };
+    await expect(profile(rt, { signal: ac.signal })).rejects.toBeInstanceOf(AbortedError);
+    expect(forms).toHaveLength(1);
+    expect(clock.slept).toEqual([]);
+    expect(entries(rt)[0]).toMatchObject({ result: 'aborted', llamadas: 1 });
+  });
+
+  it('a dead session on opc=21 aborts the whole read', async () => {
+    const rt = makeRuntime([], () => '{"codigoResp":-2,"glosaRespuesta":"Error: Autenticacion"}');
+    await seed(rt);
+    await expect(profile(rt)).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(entries(rt)).toEqual([expect.objectContaining({ action: 'profile', result: 'failed' })]);
   });
 
   it('audits the read with counts only — never an address', async () => {
@@ -83,7 +191,7 @@ describe('profile (ADR-038; fakes, synthetic data, no SII)', () => {
     const [e] = entries(rt);
     expect(e).toMatchObject({ action: 'profile', result: 'ok', rut: SELF, count: 1 });
     const line = JSON.stringify(e);
-    for (const leak of ['CALLE FALSA', '99001', 'COMUNA', '00000012']) {
+    for (const leak of ['CALLE FALSA', '99001', 'COMUNA', '00000012', '999901', 'SINTETICA']) {
       expect(line).not.toContain(leak);
     }
   });
