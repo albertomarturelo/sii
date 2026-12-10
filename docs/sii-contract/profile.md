@@ -6,6 +6,11 @@ never a value; categorical labels shown only after a mask proved them free of id
 SII's own client code. Decision: ADR-038. Every value below is **synthetic**: addresses, comunas,
 codes and dates are taxpayer data and never land here.
 
+**Account types.** The same shape was observed on an empresa and on a persona account
+(2026-12-10, structure only, through `sii profile`): the same `direcciones` and `actEcos` fields,
+dates in the formats below, `opc=21` parsed, no U+FFFD in the output. Still to be observed live:
+a sucursal row and an ended activity row; both rest on SII's renderer until then.
+
 Surface: `@albertomarturelo/sii-core` `portal/profile-misii.ts`, called by the `profile` task
 (`sii profile` / MCP `profile`) under `withSession`: `opc=112`, a pause, then `opc=21`.
 
