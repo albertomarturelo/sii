@@ -24,11 +24,35 @@ const BODY = JSON.stringify({
       fechaModiRegistro: '2026-03-26 00:00:00.0',
     },
   ],
+  actEcos: [
+    {
+      codigoError: 0,
+      codigo: '999901',
+      descripcion: 'ACTIVIDAD SINTETICA',
+      categoriaTributaria: '1',
+      afectoIva: 'S',
+      fechaInicio: '01-04-2026',
+    },
+  ],
   socios: [{ rut: '33333333', nombres: 'SOCIO SINTETICO' }],
+});
+// `opc=21`: renderer shape (`call_giros_out`), invented values.
+const HISTORICO = JSON.stringify({
+  numRegistros: 1,
+  listHistoricoGiros: [
+    {
+      tacnCodigo: '999903',
+      tacnDesc: 'TERMINADA SINTETICA',
+      categoriaTributaria: '2',
+      afectaIva: 'N',
+      fechaInicio: '2018-03-01 00:00:00.0',
+      fechaTermino: '2021-12-31 00:00:00.0',
+    },
+  ],
 });
 
 describe('sii profile command (fake runtime, no SII)', () => {
-  function makeRuntime(body = BODY): Runtime {
+  function makeRuntime(body = BODY, historico = HISTORICO): Runtime {
     return {
       clock: new testing.FixedClock(new Date('2026-12-10T12:00:00Z')),
       audit: new testing.RecordingAuditSink(),
@@ -38,7 +62,8 @@ describe('sii profile command (fake runtime, no SII)', () => {
         restoreSession: {
           landingUrl: HOSTS.miSii,
           evaluate: datos,
-          requestForm: (url) => (url === HOSTS.miSiiCarta ? body : ''),
+          requestForm: (url, options) =>
+            url !== HOSTS.miSiiCarta ? '' : options?.form?.['opc'] === '21' ? historico : body,
           cookies: { TOKEN: 't' },
         },
       }),
@@ -52,6 +77,8 @@ describe('sii profile command (fake runtime, no SII)', () => {
     expect(json.direcciones).toHaveLength(1);
     expect(json.direcciones[0].tipo).toEqual({ codigo: '1', descripcion: 'DOMICILIO' });
     expect(json.direcciones[0].desde).toBe('2026-03-26');
+    expect(json.actividades.vigentes[0].codigo).toBe('999901');
+    expect(json.actividades.terminadas[0].fechaTermino).toBe('2021-12-31');
     const text = JSON.stringify(json);
     expect(text).not.toContain('44444444');
     expect(text).not.toContain('SOCIO SINTETICO');
@@ -65,10 +92,25 @@ describe('sii profile command (fake runtime, no SII)', () => {
       '#00000012  DOMICILIO  CALLE FALSA, #123, Depto. 45, COMUNA SINTETICA, REGION SINTETICA' +
         '  desde 2026-03-26',
     );
+    expect(out).toContain('999901  ACTIVIDAD SINTETICA  categoría 1  IVA sí  desde 2026-04-01');
+    expect(out).toContain(
+      '999903  TERMINADA SINTETICA  categoría 2  IVA no  desde 2018-03-01 hasta 2021-12-31',
+    );
+  });
+
+  it('profile --human says when the ended activities could not be read', async () => {
+    const rt = makeRuntime(BODY, '<html>caído</html>');
+    await seed(rt);
+    const out = await run(rt, 'profile', '--human');
+    expect(out).toContain('Actividades terminadas');
+    expect(out).toContain('No se pudieron leer: Scraper roto');
   });
 
   it('profile --human says « No registra información » with no address', async () => {
-    const rt = makeRuntime(JSON.stringify({ codigoError: 0, contribuyente: {}, direcciones: [] }));
+    const rt = makeRuntime(
+      JSON.stringify({ codigoError: 0, contribuyente: {}, direcciones: [] }),
+      JSON.stringify({ numRegistros: 0, listHistoricoGiros: [] }),
+    );
     await seed(rt);
     expect(await run(rt, 'profile', '--human')).toContain('No registra información.');
   });

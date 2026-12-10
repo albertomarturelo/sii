@@ -19,6 +19,9 @@ const BODY = JSON.stringify({
       fechaModiRegistro: '2026-03-26 00:00:00.0',
     },
   ],
+  actEcos: [
+    { codigoError: 0, codigo: '999901', descripcion: 'ACTIVIDAD SINTETICA', afectoIva: 'S' },
+  ],
   representantes: [{ rut: '22222222', nombres: 'REPRESENTANTE SINTETICO' }],
 });
 
@@ -33,7 +36,12 @@ describe('@albertomarturelo/sii-mcp profile tool (in-memory client, fake runtime
         restoreSession: {
           landingUrl: HOSTS.miSii,
           evaluate: datos,
-          requestForm: (url) => (url === HOSTS.miSiiCarta ? BODY : ''),
+          requestForm: (url, options) =>
+            url !== HOSTS.miSiiCarta
+              ? ''
+              : options?.form?.['opc'] === '21'
+                ? JSON.stringify({ numRegistros: 0, listHistoricoGiros: null })
+                : BODY,
           cookies: { TOKEN: 't' },
         },
       }),
@@ -45,7 +53,12 @@ describe('@albertomarturelo/sii-mcp profile tool (in-memory client, fake runtime
     const text = toolText(res);
     const parsed = JSON.parse(text) as {
       direcciones: { codigo: string; calle: string; desde: string }[];
+      actividades: { vigentes: { codigo: string; afectaIva: boolean }[]; terminadas: unknown[] };
     };
+    expect(parsed.actividades.vigentes).toEqual([
+      expect.objectContaining({ codigo: '999901', afectaIva: true }),
+    ]);
+    expect(parsed.actividades.terminadas).toEqual([]);
     expect(parsed.direcciones).toEqual([
       expect.objectContaining({ codigo: '00000012', calle: 'CALLE FALSA', desde: '2026-03-26' }),
     ]);

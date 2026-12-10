@@ -56,8 +56,9 @@ found the source:
   `socios` and `timbrajes` (third parties, out of scope). The domicilio of a persona natural is the
   user's own PII: the CLI help and the MCP description say so; the audit records the RUT and
   counts only.
-- **Two paced calls**, `opc=112` then `opc=21`. A failed `opc=21` leaves `actividadesTerminadas`
-  `null` (unknown), never `[]`; a dead session aborts the read.
+- **Two paced calls** once the actividades land (#320), `opc=112` then `opc=21`. A failed `opc=21`
+  leaves `actividades.terminadas` `null` (unknown, with `errorTerminadas`), never `[]`; a dead
+  session aborts the read.
 - **Delivery:** #321 ships the verb with `direcciones` and this ADR; #320 adds `actividades`.
   Each facade's tests cover the ADR-036 read states (`con-datos`, `vacio`, `inesperado`,
   `sesion-muerta`); they move into `testing.scenarios` when that catalog lands.

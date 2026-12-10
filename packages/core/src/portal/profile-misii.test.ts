@@ -3,7 +3,7 @@ import { FakePortalSession } from '../adapters/fake/index.js';
 import { HOSTS } from '../config/index.js';
 import { NetworkError, ProfileError, SessionExpiredError } from '../errors/index.js';
 import type { FormRequest } from '../seams/index.js';
-import { fechaRegistro, fetchProfile } from './profile-misii.js';
+import { fechaSii, fetchActividadesTerminadas, fetchProfile } from './profile-misii.js';
 
 // Synthetic data only (no SII, no real PII): invented RUTs, comunas and addresses. The row shape
 // is the one observed 2026-12-10 (sii-contract/profile.md); every value is invented.
@@ -54,14 +54,39 @@ const SUCURSAL = {
   departamento: null,
   fechaModiRegistro: '2026-05-01 10:00:00.0',
 };
-const CONTRIBUYENTE = { codigoError: 0, rut: '20000042', dv: '0', razonSocial: 'SINTETICA SPA' };
+const CONTRIBUYENTE = {
+  codigoError: 0,
+  rut: '20000042',
+  dv: '0',
+  razonSocial: 'SINTETICA SPA',
+  glosaActividad: ' GLOSA SINTETICA DE ACTIVIDAD ',
+};
+// `actEcos[]` as observed 2026-12-10 (keys and formats); every value invented.
+const ACT_1 = {
+  codigoError: 0,
+  descripcionError: 'Contribuyente posee actividades económicas',
+  sysdate: null,
+  codigo: '999901',
+  descripcion: 'ACTIVIDAD SINTETICA UNO',
+  categoriaTributaria: '1',
+  afectoIva: 'S',
+  fechaInicio: '01-04-2026',
+};
+const ACT_2 = {
+  ...ACT_1,
+  codigo: '999902',
+  descripcion: 'ACTIVIDAD SINTETICA DOS',
+  categoriaTributaria: '2',
+  afectoIva: 'N',
+  fechaInicio: '15-01-2020',
+};
 const ok = (direcciones: unknown, extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     codigoError: 0,
     descripcionError: 'OK',
     sysdate: null,
     contribuyente: CONTRIBUYENTE,
-    actEcos: [],
+    actEcos: [ACT_1, ACT_2],
     direcciones,
     representantes: [{ rut: '22222222', nombres: 'TERCERO' }],
     socios: [{ rut: '33333333', nombres: 'SOCIO' }],
@@ -150,12 +175,14 @@ describe('fetchProfile (Mi SII opc=112; fakes, synthetic data)', () => {
     expect(direcciones.map((d) => d.codigo)).toEqual(['00000012']);
   });
 
-  it('a date in another format is null, never a guess', () => {
-    expect(fechaRegistro('2026-03-26 00:00:00.0')).toBe('2026-03-26');
-    expect(fechaRegistro('2026-03-26')).toBe('2026-03-26');
-    expect(fechaRegistro('26-03-2026')).toBeNull();
-    expect(fechaRegistro('2026-02-30 00:00:00.0')).toBeNull();
-    expect(fechaRegistro(null)).toBeNull();
+  it("reads a date the two ways SII's dateOrderKey does; anything else is null", () => {
+    expect(fechaSii('2026-03-26 00:00:00.0')).toBe('2026-03-26');
+    expect(fechaSii('2026-03-26')).toBe('2026-03-26');
+    expect(fechaSii('26-03-2026')).toBe('2026-03-26');
+    expect(fechaSii('1/3/2026 10:00')).toBe('2026-03-01');
+    expect(fechaSii('2026-02-30 00:00:00.0')).toBeNull();
+    expect(fechaSii('26.03.2026')).toBeNull();
+    expect(fechaSii(null)).toBeNull();
   });
 
   it("sesion-muerta: SII's missing-session answer is SessionExpiredError, never « no address »", async () => {
@@ -204,5 +231,124 @@ describe('fetchProfile (Mi SII opc=112; fakes, synthetic data)', () => {
     const err = await fetchProfile(odd.s).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ProfileError);
     expect((err as Error).message).toContain('respuesta inesperada (sintético)');
+  });
+
+  it('con-datos: reads several vigente actividades and the glosa, text verbatim', async () => {
+    const { actividades } = await fetchProfile(session(ok([DOMICILIO])).s);
+    expect(actividades.glosa).toBe('GLOSA SINTETICA DE ACTIVIDAD');
+    expect(actividades.vigentes).toEqual([
+      {
+        codigo: '999901',
+        descripcion: 'ACTIVIDAD SINTETICA UNO',
+        categoria: '1',
+        afectaIva: true,
+        fechaInicio: '2026-04-01',
+        fechaTermino: null,
+      },
+      {
+        codigo: '999902',
+        descripcion: 'ACTIVIDAD SINTETICA DOS',
+        categoria: '2',
+        afectaIva: false,
+        fechaInicio: '2020-01-15',
+        fechaTermino: null,
+      },
+    ]);
+  });
+
+  it('vacio: no actividades, null, or the single codigoError-1 entry SII reads as « no registra »', async () => {
+    const vig = async (actEcos: unknown) =>
+      (await fetchProfile(session(ok([], { actEcos })).s)).actividades.vigentes;
+    expect(await vig([])).toEqual([]);
+    expect(await vig(null)).toEqual([]);
+    expect(await vig([{ codigoError: 1, descripcionError: 'Sin actividades' }])).toEqual([]);
+    expect(await vig([{ codigoError: '1' }])).toEqual([]);
+    // Only the SINGLE entry rule: two entries are listed as they come.
+    expect(await vig([ACT_1, { ...ACT_2, codigoError: 1 }])).toHaveLength(2);
+  });
+
+  it('an afectoIva other than S / N, or an unreadable date, is null, never a guess', async () => {
+    const [a] = (
+      await fetchProfile(
+        session(ok([], { actEcos: [{ ...ACT_1, afectoIva: 'X', fechaInicio: '2026/04' }] })).s,
+      )
+    ).actividades.vigentes;
+    expect(a).toMatchObject({ afectaIva: null, fechaInicio: null });
+  });
+
+  it('inesperado: a non-object actividad is "scraper roto"', async () => {
+    await expect(fetchProfile(session(ok([], { actEcos: ['texto'] })).s)).rejects.toThrow(
+      /actividad de Mi SII .*no es un objeto/,
+    );
+  });
+});
+
+// `opc=21` rows are FROM THE RENDERER (`call_giros_out`), not observed: these fixtures carry the
+// keys it reads, with invented values.
+const TERMINADA = {
+  tacnCodigo: '999903',
+  tacnDesc: 'ACTIVIDAD SINTETICA TERMINADA',
+  categoriaTributaria: '1',
+  afectaIva: 'S',
+  fechaInicio: '2018-03-01 00:00:00.0',
+  fechaTermino: '2021-12-31 00:00:00.0',
+};
+const historico = (list: unknown) => JSON.stringify({ numRegistros: 1, listHistoricoGiros: list });
+
+describe('fetchActividadesTerminadas (Mi SII opc=21; renderer shape, synthetic data)', () => {
+  it("con-datos: POSTs SII's own form and reads an ended activity with its dates", async () => {
+    const { s, calls } = session(historico([TERMINADA]));
+    expect(await fetchActividadesTerminadas(s)).toEqual([
+      {
+        codigo: '999903',
+        descripcion: 'ACTIVIDAD SINTETICA TERMINADA',
+        categoria: '1',
+        afectaIva: true,
+        fechaInicio: '2018-03-01',
+        fechaTermino: '2021-12-31',
+      },
+    ]);
+    expect(calls[0]?.url).toBe(HOSTS.miSiiCarta);
+    expect(calls[0]?.options?.form).toEqual({ year: '', opc: '21', VIEW: '1' });
+  });
+
+  it('vacio: an empty or null list is « no registra información »', async () => {
+    expect(await fetchActividadesTerminadas(session(historico([])).s)).toEqual([]);
+    expect(await fetchActividadesTerminadas(session(historico(null)).s)).toEqual([]);
+  });
+
+  it("inesperado: a row without the renderer's fields, or no list at all, is an error", async () => {
+    await expect(
+      fetchActividadesTerminadas(session(historico([{ codigo: '1', descripcion: 'x' }])).s),
+    ).rejects.toThrow(/tacnCodigo/);
+    await expect(fetchActividadesTerminadas(session('{"numRegistros":0}').s)).rejects.toThrow(
+      /listHistoricoGiros/,
+    );
+    await expect(fetchActividadesTerminadas(session('<html/>').s)).rejects.toThrow(/Scraper roto/);
+    await expect(fetchActividadesTerminadas(session(historico('x')).s)).rejects.toThrow(
+      /Scraper roto/,
+    );
+  });
+
+  it("sesion-muerta: SII's missing-session answer is SessionExpiredError", async () => {
+    await expect(
+      fetchActividadesTerminadas(
+        session('{"codigoResp":-2, "glosaRespuesta":"Error: Autenticacion"}').s,
+      ),
+    ).rejects.toBeInstanceOf(SessionExpiredError);
+    await expect(
+      fetchActividadesTerminadas(session('{"codigoResp":-9,"glosaRespuesta":"Caído"}').s),
+    ).rejects.toThrow('Caído');
+  });
+
+  it('wraps a seam failure as ProfileError, lets a dead session through', async () => {
+    const odd = session(() => {
+      throw new Error('raro (sintético)');
+    });
+    await expect(fetchActividadesTerminadas(odd.s)).rejects.toBeInstanceOf(ProfileError);
+    const dead = session(() => {
+      throw new SessionExpiredError('Sesión expirada (sintético).');
+    });
+    await expect(fetchActividadesTerminadas(dead.s)).rejects.toBeInstanceOf(SessionExpiredError);
   });
 });

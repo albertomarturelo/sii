@@ -147,7 +147,12 @@ export { carpetaInstituciones } from './tasks/carpeta.js';
 export { bienesRaicesList } from './tasks/bienes-raices.js';
 export type { BienesRaicesResult, CuotaContribucion, Predio } from './tasks/bienes-raices.js';
 export { profile } from './tasks/profile.js';
-export type { Direccion, ProfileResult } from './tasks/profile.js';
+export type {
+  Actividad,
+  ActividadesEconomicas,
+  Direccion,
+  ProfileResult,
+} from './tasks/profile.js';
 export { alertas, FUENTES_ALERTAS } from './tasks/alertas.js';
 export type {
   Alerta,
