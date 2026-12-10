@@ -121,10 +121,11 @@ export interface RegimenTributario {
    *  force. */
   readonly obligadoF29Desde: string | null;
   /** `true`: segunda categoría only (an active `SGPE` registration says exactly « = 2 »).
-   *  `false`: `atributos` was read and says otherwise (a primera-categoría regime in force, an
-   *  active `SGPE` naming another category such as « = 1 y 2 », or no active `SGPE` at all).
-   *  `null`: `atributos` was not read, or an active `SGPE` does not state the category (its
-   *  `valor` is just « PERSONA » on some accounts). #314 tells « no » from « could not read ». */
+   *  `false`: the read states otherwise: a primera-categoría regime in force, or an active `SGPE`
+   *  naming another category such as « = 1 y 2 ».
+   *  `null`: nothing states it: `atributos` not read, no active `SGPE` (an empty list or an ended
+   *  one, #318), or an active `SGPE` that does not name the category (its `valor` is just
+   *  « PERSONA » on some accounts, #314). */
   readonly segundaCategoria: boolean | null;
   /** The F29 due day: `autorizadoDeclararDia20` `"S"` ⇒ 20, `"N"` ⇒ 12, anything else `null`. */
   readonly diaF29: 12 | 20 | null;
@@ -201,11 +202,14 @@ function segundaCategoria(atributos: readonly Atributo[] | null | undefined): bo
   if (!atributos) return null; // not read: unknown, never "no"
   if (atributos.some(primeraCategoria)) return false;
   // Read: the active SGPE is all SII holds for the category (#314). One saying « = 2 » is a yes;
-  // one that does not state the category leaves it unknown; otherwise (another category, or no
-  // active SGPE) it is a « no ».
+  // one that does not state the category leaves it unknown. « No » needs an active SGPE naming
+  // another category, such as « = 1 y 2 ». No active SGPE (an empty list, or only an ended one)
+  // states nothing, and was never observed live, so it is unknown too (#318): read as « no », it
+  // would tell a honorarios persona they owe F29 sin movimiento every month.
   const valores = atributos
     .filter((a) => a.atrCodigo?.trim() === 'SGPE' && activo(a))
     .map((a) => (typeof a['valor'] === 'string' ? a['valor'] : ''));
+  if (valores.length === 0) return null;
   if (valores.some((v) => SEGUNDA_CATEGORIA.test(v))) return true;
   if (valores.some((v) => !CATEGORIA.test(v))) return null;
   return false;

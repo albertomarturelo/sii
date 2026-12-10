@@ -627,13 +627,13 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
       accountType: 'persona',
       nombre: 'Juan Sintético Pérez Soto',
       email: 'sintetico@example.cl',
-      // Atributos read, no regime code and no SGPE: not segunda categoría (#314), and no
-      // primera-categoría regime to start an obligation from (#257).
+      // Atributos read, no regime code and no SGPE: nothing states the category, so it is
+      // unknown (#318), and no primera-categoría regime to start an obligation from (#257).
       regimen: {
         inicioActividades: '2010-01-01',
         terminoGiro: null,
         obligadoF29Desde: null,
-        segundaCategoria: false,
+        segundaCategoria: null,
         diaF29: 12,
       },
     });
@@ -777,9 +777,10 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
       { codigo: 'NOTI', fechaInicio: '2026-03-26', activo: true },
       { codigo: 'XXXX', fechaInicio: '2026-04-01', activo: true },
     ]);
-    // An unobserved code is listed, not guessed: no regime, and not segunda categoría.
+    // An unobserved code is listed, not guessed: no regime, and with no SGPE the category is
+    // unknown, never « no » (#318).
     expect(who.regimen.obligadoF29Desde).toBeNull();
-    expect(who.regimen.segundaCategoria).toBe(false);
+    expect(who.regimen.segundaCategoria).toBeNull();
     const out = JSON.stringify(who) + JSON.stringify((rt.audit as RecordingAuditSink).entries);
     expect(out).not.toContain('notifica@example.cl');
     expect(out).not.toContain('NOTIFICACION');
