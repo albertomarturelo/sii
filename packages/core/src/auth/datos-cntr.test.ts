@@ -118,7 +118,8 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(regimenTributario(d({}, [regimen14D('01-05-2026')])).obligadoF29Desde).toBeNull();
     const ended = regimen14D('01-05-2026', { fechaTermino: '01-06-2026' });
     expect(regimenTributario(d(inicio, [ended])).obligadoF29Desde).toBeNull();
-    expect(regimenTributario(d(inicio, [ended])).segundaCategoria).toBe(false);
+    // An ended regime and no SGPE: nothing states the category (#318).
+    expect(regimenTributario(d(inicio, [ended])).segundaCategoria).toBeNull();
     const deleted = regimen14D('01-05-2026', { eliminado: 'S' });
     expect(regimenTributario(d(inicio, [deleted])).obligadoF29Desde).toBeNull();
     expect(regimenTributario(d(inicio, [regimen14D('2026-05-01')])).obligadoF29Desde).toBeNull();
@@ -127,7 +128,7 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(regimenTributario(d(inicio, both)).obligadoF29Desde).toBeNull();
   });
 
-  it('segundaCategoria tells « no » (atributos read) from « could not read » (#314)', () => {
+  it('segundaCategoria is « no » only when the read states it (#314, #318)', () => {
     const sgpe = (valor: string, extra: Record<string, unknown> = {}) => [
       { atrCodigo: 'SGPE', fechaInicio: '01-01-2020', valor, ...extra },
     ];
@@ -136,9 +137,9 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     // Not read: absent, or a shape the schema drops.
     expect(seg()).toBeNull();
     expect(seg('otra forma')).toBeNull();
-    // Read with no SGPE at all (an empty list included): « no ».
-    expect(seg([])).toBe(false);
-    expect(seg([{ atrCodigo: 'NOTI', valor: 'x@example.cl' }])).toBe(false);
+    // Read, but no active SGPE (an empty list included): nothing states it, unknown (#318).
+    expect(seg([])).toBeNull();
+    expect(seg([{ atrCodigo: 'NOTI', valor: 'x@example.cl' }])).toBeNull();
     // SGPE « = 2 »: yes; « = 1 y 2 » is not segunda categoría only.
     expect(seg(sgpe(cat2))).toBe(true);
     expect(seg(sgpe('Tipo contribuyente=1 y Categoría Contribuyente = 1 y 2'))).toBe(false);
@@ -148,9 +149,13 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     // An active SGPE that does not state the category (observed « PERSONA », #314): unknown.
     expect(seg(sgpe('PERSONA'))).toBeNull();
     expect(seg([{ atrCodigo: 'SGPE', fechaInicio: '01-01-2020' }])).toBeNull();
-    // An SGPE no longer in force says nothing about today.
-    expect(seg(sgpe(cat2, { fechaTermino: '01-01-2021' }))).toBe(false);
-    expect(seg(sgpe(cat2, { eliminado: 'S' }))).toBe(false);
+    // An SGPE no longer in force says nothing about today, and an ended one was never observed
+    // live: unknown, never « no » (#318).
+    expect(seg(sgpe(cat2, { fechaTermino: '01-01-2021' }))).toBeNull();
+    expect(seg(sgpe(cat2, { eliminado: 'S' }))).toBeNull();
+    // An ended SGPE beside an active one naming another category: that one decides.
+    const otra = 'Tipo contribuyente=1 y Categoría Contribuyente = 1 y 2';
+    expect(seg([...sgpe(cat2, { fechaTermino: '01-01-2021' }), ...sgpe(otra)])).toBe(false);
     // A primera-categoría regime in force wins over an SGPE « = 2 ».
     expect(seg([...sgpe(cat2), regimen14D('01-01-2021')])).toBe(false);
   });

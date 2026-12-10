@@ -20,7 +20,7 @@ export function registerWhoamiTools(server: McpServer, runtime: Runtime): void {
         '`terminoGiro` (YYYY-MM-DD), `obligadoF29Desde` (YYYY-MM: desde ese mes debe F29 todos ' +
         'los meses, también sin movimiento, hasta el mes de `terminoGiro` si lo hay), ' +
         '`segundaCategoria` (true: solo honorarios, debe F29 solo en los meses con retención del ' +
-        'emisor; false: el SII no la registra así, p. ej. régimen de primera categoría) y ' +
+        'emisor; false: el SII registra otra cosa, régimen de primera categoría u otra categoría) y ' +
         '`diaF29` (12 o 20). `null` es desconocido: no lo asumas. Con `atributos: true` agrega ' +
         '`atributos`, los registros del SII de los que sale el régimen (`codigo`, `fechaInicio`, ' +
         '`activo` y, solo para SGPE, `valor`), útil para explicar un `null`; `null` si no se ' +

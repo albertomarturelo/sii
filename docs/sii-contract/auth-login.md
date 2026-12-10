@@ -125,10 +125,11 @@ primera-categoría regime's start), `segundaCategoria` and `diaF29`. Unknown is 
 applies its own defaults on top (day 20, not segunda categoría), so its behaviour did not change.
 `segundaCategoria` is `true` only with an active `SGPE` whose `valor` says exactly category « = 2 »
 (and no primera-categoría regime in force). It is `null` when `atributos` was not read (absent, or a
-shape the schema drops) or when an active `SGPE` does not state the category at all. It is `false`
-otherwise: an empty list, no active `SGPE` (an ended one included), an `SGPE` naming another
-category (« = 1 y 2 »), or a primera-categoría regime (#314). Until 0.24 every case but the regime
-read `null`, so « no » and « could not read » looked alike.
+shape the schema drops), when an active `SGPE` does not state the category at all, or when there is
+no active `SGPE` (an empty list, or only an ended one; #318). It is `false` only when the read states
+it: an active `SGPE` naming another category (« = 1 y 2 »), or a primera-categoría regime (#314).
+Until 0.24 every case but the regime read `null`, so « no » and « could not read » looked alike;
+0.25.0 read the cases with no active `SGPE` as `false`, which no live read had shown.
 
 **An `SGPE` that does not state the category (observed 2026-12-07, #314).** A second honorarios
 persona whose `regimen` read all `null` was probed live (structure only). Its active atributos are

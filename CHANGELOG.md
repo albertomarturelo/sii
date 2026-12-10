@@ -23,6 +23,12 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Changed:** `regimen.segundaCategoria` is `null`, no longer `false`, when the atributos hold no
+  active `SGPE` (an empty list, or only an ended one): neither case was observed live, and nothing
+  there states the category. `false` now needs the read to state it: a primera-categoría regime, or
+  an active `SGPE` naming another category. A consumer that stored `false` from 0.25.0 for such an
+  account should read it again. `alertas` is unchanged (#318).
+
 ## 0.25.0 — 2026-12-07 — Los atributos
 
 A minor release: `whoami` shows what its `regimen` is derived from, and `segundaCategoria` tells

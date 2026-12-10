@@ -344,9 +344,9 @@ rule to `CONVENTIONS.md` (ADR-007).
   `SGPE` said « Categoría Contribuyente = 2 »; another's said only « PERSONA », and nothing else in
   `DatosCntrNow` named the category. The issue asked for `false` whenever the atributos were read,
   which would have told a honorarios persona « not segunda categoría » on no evidence. « No » needs
-  the registration to say something else (another category, a primera-categoría regime, no `SGPE`
-  in force); a registration that is silent stays `null`. The live probe, not the issue's wording,
-  decides what SII states.
+  the registration to say something else (another category, a primera-categoría regime); a
+  registration that is silent stays `null`, and so does a missing one (no `SGPE` in force, #318).
+  The live probe, not the issue's wording, decides what SII states.
 - **A structure probe prints an ALLOWLIST of named keys, never keys matched by a pattern (#314).**
   A probe meant to show the category fields matched `/actividad|subtipo|…/` over `contribuyente`
   and printed the inicio de actividades and the subtipo of the account into the session. Name the
