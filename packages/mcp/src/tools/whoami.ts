@@ -16,7 +16,11 @@ export function registerWhoamiTools(server: McpServer, runtime: Runtime): void {
       description:
         'Muestra la cuenta con la que estás autenticado en el SII: RUT, tipo (persona/empresa), ' +
         'razón social o nombre, y email. Útil para saber con qué cuenta se está trabajando. ' +
-        'También `regimen`, lo que el SII registra para la cuenta: `inicioActividades` y ' +
+        'También `regimen`, lo que el SII registra para la cuenta: `regimenes` (el régimen ' +
+        'tributario como lo nombra el SII: `codigo`, `glosa` con el texto del SII, `fechaInicio`, ' +
+        '`activo` e `id` tipado, `null` si el código aún no se observó: usa `glosa`, no adivines ' +
+        'por el código; `[]` si no tiene régimen registrado, `null` si no se pudo leer), ' +
+        '`inicioActividades` y ' +
         '`terminoGiro` (YYYY-MM-DD), `obligadoF29Desde` (YYYY-MM: desde ese mes debe F29 todos ' +
         'los meses, también sin movimiento, hasta el mes de `terminoGiro` si lo hay), ' +
         '`segundaCategoria` (true: solo honorarios, debe F29 solo en los meses con retención del ' +

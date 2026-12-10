@@ -142,6 +142,40 @@ taxpayer. So that account's category is unknown from Mi SII and reads `null`, no
 « no » would be unproven. The issue's candidates (Pro Pyme Transparente 14 D N°8, Semi Integrado
 14 A) were not seen and `REGIMEN_PRIMERA_CATEGORIA` is unchanged.
 
+### The régimen tributario (`regimen.regimenes`, #319)
+
+**Source (renderer, read 2026-12-10):** Mi SII's `displayAttrCntrRiac` in
+`misiir.sii.cl/misii/js/misii.min.js` names what SII calls the « Régimen Tributario »
+(`txtRegimenTributario`, the profile card and the « Estado y Régimen » row). It is the
+`descAtrCodigo` of every atributo its `if (atrCodigo == "R14A" || …)` chain matches, pushed into
+`regimenLabels`: `R14A`, `S14B`, `CRRP`, `CS14`, `14D1`, `14TT`, `M14A`, `M14G`. A diagnostic
+array beside it, `CODIGOS_REGIMEN`, repeats the same eight. SII marks that array as temporary, so
+the chain is the rule this contract cites. `EMTP` is commented out of the chain, so it is a
+size, not a régimen. Beside `14D1`, SII also prints `CPYM`'s label and
+`valor`, which is the contabilidad and not a régimen. The JS states no code's meaning: SII
+names each one in `descAtrCodigo`.
+
+`regimenTributario` returns `regimenes`, one entry for each atributo with one of those codes,
+in SII's order, ended ones included: `{ codigo, id, glosa, fechaInicio, activo }`. `glosa` is
+`descAtrCodigo` with its whitespace collapsed. It is catalog text, not account data, so it is
+curated for these codes only. Other codes' `descAtrCodigo` stays out. `regimenes` is `[]`
+when the atributos were read and none of them is a régimen code (a honorarios persona, for
+example). It is `null` when they were not read.
+
+The typed `id` exists only for a code whose label was observed live. Every other code reads
+`id: null` and keeps its `codigo` and SII's `glosa`. It is never guessed from the code's
+spelling.
+
+| `atrCodigo` | `id` | Evidence |
+| --- | --- | --- |
+| `14D1` | `pro_pyme_general` | « REGIMEN PRO PYME GENERAL (14D) », observed 2026-10-23 |
+| `R14A`, `S14B`, `CRRP`, `CS14`, `14TT`, `M14A`, `M14G` | `null` | In SII's list; label not observed yet |
+
+Pro Pyme Transparente (14 D N°8), Régimen General / semi integrado (14 A) and Renta presunta
+(art. 34) are not observed yet: which codes they are is still to be seen.
+`REGIMEN_PRIMERA_CATEGORIA` (the F29 obligation) is unchanged and grows only with its own
+citation.
+
 ### The curated atributos (`whoami --atributos`, #314)
 
 On request, `whoami` also returns `atributos`: one entry per atributo, in SII's order, as

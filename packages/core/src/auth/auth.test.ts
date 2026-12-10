@@ -635,6 +635,7 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
         obligadoF29Desde: null,
         segundaCategoria: null,
         diaF29: 12,
+        regimenes: [], // read, and no régimen code among them (#319)
       },
     });
   });
@@ -654,6 +655,7 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
         obligadoF29Desde: null,
         segundaCategoria: null, // no atributos read: unknown, never "no"
         diaF29: null,
+        regimenes: null,
       },
     });
   });
@@ -681,7 +683,13 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
             autorizadoDeclararDia20: 'S',
           },
           [
-            { atrCodigo: '14D1', fechaInicio: '01-04-2026', fechaTermino: null, eliminado: null },
+            {
+              atrCodigo: '14D1',
+              descAtrCodigo: 'REGIMEN PRO PYME GENERAL (14D)',
+              fechaInicio: '01-04-2026',
+              fechaTermino: null,
+              eliminado: null,
+            },
             {
               atrCodigo: 'NOTI',
               fechaInicio: '26-03-2026',
@@ -700,8 +708,18 @@ describe('whoami — authenticated principal identity + email (own PII)', () => 
       obligadoF29Desde: '2026-04',
       segundaCategoria: false,
       diaF29: 20,
+      regimenes: [
+        {
+          codigo: '14D1',
+          id: 'pro_pyme_general',
+          glosa: 'REGIMEN PRO PYME GENERAL (14D)',
+          fechaInicio: '2026-04-01',
+          activo: true,
+        },
+      ],
     });
-    // Neither `valor` (NOTI's is the email) nor `descAtrCodigo` reaches the result or the audit.
+    // Neither `valor` (NOTI's is the email) nor a non-régimen `descAtrCodigo` reaches the result or
+    // the audit.
     const out = JSON.stringify(who) + JSON.stringify((rt.audit as RecordingAuditSink).entries);
     expect(out).not.toContain('notifica@example.cl');
     expect(out).not.toContain('NOTIFICACION');

@@ -100,6 +100,7 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
       obligadoF29Desde: null,
       segundaCategoria: null,
       diaF29: null,
+      regimenes: null,
     });
   });
 
@@ -176,6 +177,101 @@ describe('regimenTributario (#257) — shared by alertas and whoami', () => {
     expect(r.inicioActividades).toBeNull();
     expect(r.terminoGiro).toBeNull();
     expect(r.obligadoF29Desde).toBeNull();
+  });
+});
+
+describe('regimen.regimenes (#319) — the régimen tributario SII states', () => {
+  const d = (atributos?: unknown): DatosCntr | null =>
+    parseDatosCntrNow(
+      miSiiHtml(
+        JSON.stringify({
+          contribuyente: { rut: 11111111, dv: '1' },
+          ...(atributos !== undefined && { atributos }),
+        }),
+      ),
+    );
+  const reg = (atributos?: unknown) => regimenTributario(d(atributos)).regimenes;
+  // Shape observed 2026-10-23 / 2026-11-18; values synthetic (no real PII).
+  const atr = (atrCodigo: string, descAtrCodigo: unknown, extra: Record<string, unknown> = {}) => ({
+    rut: 11111111,
+    dv: '1',
+    atrCodigo,
+    descAtrCodigo,
+    fechaInicio: '01-04-2026',
+    fechaCreacion: '01-04-2026',
+    fechaTermino: null,
+    eliminado: null,
+    ...extra,
+  });
+
+  it('null when the atributos were not read; [] when read and none is a régimen code', () => {
+    expect(regimenTributario(null).regimenes).toBeNull();
+    expect(reg()).toBeNull();
+    expect(reg('otra forma')).toBeNull();
+    expect(reg([])).toEqual([]);
+    // The atributos seen live that are not a régimen in SII's own list (misii.min.js): a size, a
+    // segment, the contabilidad, facturación, a registry, the notification e-mail.
+    const otros = [
+      atr('EMTP', 'EMPRESA DE MENOR TAMANO'),
+      atr('CPYM', 'CONTABILIDAD REGIMEN TRIBUTARIO PYME', { valor: 'SIMPLIFICADA' }),
+      atr('SGMI', 'MICRO EMPRESA'),
+      atr('FPYM', 'FACTURADOR ELECTRONICO MIPYME'),
+      atr('REGS', 'CONTRIBUYENTE PERTENECE AL REGISTRO DE SOCIEDADES'),
+      atr('NOTI', 'NOTIFICACION', { valor: 'notifica@example.cl' }),
+      atr('SGPE', 'PERSONA', { valor: 'PERSONA' }),
+    ];
+    expect(reg(otros)).toEqual([]);
+  });
+
+  it('the observed 14D1 gets its typed id, with SII label and start', () => {
+    expect(reg([atr(' 14D1 ', '  REGIMEN PRO PYME GENERAL   (14D) ')])).toEqual([
+      {
+        codigo: '14D1',
+        id: 'pro_pyme_general',
+        glosa: 'REGIMEN PRO PYME GENERAL (14D)',
+        fechaInicio: '2026-04-01',
+        activo: true,
+      },
+    ]);
+  });
+
+  it('a code in SII régimen list but not observed keeps its code and SII label, id null', () => {
+    // Every code of Mi SII's `CODIGOS_REGIMEN` but 14D1: listed, never guessed into an id.
+    const codigos = ['R14A', 'S14B', 'CRRP', 'CS14', '14TT', 'M14A', 'M14G'];
+    const out = reg(codigos.map((c) => atr(c, `REGIMEN SINTETICO ${c}`)));
+    expect(out).toEqual(
+      codigos.map((c) => ({
+        codigo: c,
+        id: null,
+        glosa: `REGIMEN SINTETICO ${c}`,
+        fechaInicio: '2026-04-01',
+        activo: true,
+      })),
+    );
+  });
+
+  it("keeps SII's order and an ended régimen, marked not in force", () => {
+    const out = reg([
+      atr('14D1', 'REGIMEN PRO PYME GENERAL (14D)', {
+        fechaInicio: '01-01-2021',
+        fechaTermino: '31-12-2025',
+      }),
+      atr('NOTI', 'NOTIFICACION', { valor: 'notifica@example.cl' }),
+      atr('R14A', 'REGIMEN SINTETICO', { fechaInicio: '01-01-2026' }),
+    ]);
+    expect(out?.map((r) => [r.codigo, r.fechaInicio, r.activo])).toEqual([
+      ['14D1', '2021-01-01', false],
+      ['R14A', '2026-01-01', true],
+    ]);
+    expect(JSON.stringify(out)).not.toContain('notifica@example.cl');
+  });
+
+  it('an odd label or date reads null and never throws (#214)', () => {
+    expect(reg([atr('14D1', 42, { fechaInicio: '2026-04-01' })])).toEqual([
+      { codigo: '14D1', id: 'pro_pyme_general', glosa: null, fechaInicio: null, activo: true },
+    ]);
+    expect(reg([atr('R14A', '   ')])?.[0]?.glosa).toBeNull();
+    expect(reg([atr('R14A', 'R\u001a\u001aGIMEN')])?.[0]?.glosa).toBe('R�GIMEN');
   });
 });
 

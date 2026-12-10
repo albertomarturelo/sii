@@ -19,6 +19,8 @@ export type {
   LoginOptions,
   RegimenTributario,
   AtributoCurado,
+  RegimenDeclarado,
+  RegimenId,
   WhoamiOptions,
 } from './tasks/auth.js';
 export { operate, operateSelf, operatingStatus, listOperable } from './tasks/operate.js';

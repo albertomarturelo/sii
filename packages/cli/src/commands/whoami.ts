@@ -12,7 +12,8 @@ export function registerWhoami(program: Command, runtime: Runtime): void {
     .description(
       'Session-keyed (la cuenta autenticada, ignora operate). Muestra la cuenta autenticada: ' +
         'RUT, tipo, razón social/nombre y email (tu PII propia), y el régimen que el SII registra: ' +
-        'inicio de actividades, término de giro, desde cuándo debe F29 todos los meses, si es ' +
+        'el régimen tributario con el nombre que le da el SII, inicio de actividades, término ' +
+        'de giro, desde cuándo debe F29 todos los meses, si es ' +
         'segunda categoría y el día de vencimiento del F29. Lo desconocido sale como «—».',
     )
     .option(
@@ -30,7 +31,11 @@ export function registerWhoami(program: Command, runtime: Runtime): void {
         out(`Email: ${res.email ?? '—'}`);
         const r = res.regimen;
         const cat = r.segundaCategoria === null ? '—' : r.segundaCategoria ? 'sí' : 'no';
+        // In force only, as SII's label (its code when SII sent none); an ended one is in the JSON.
+        const vigentes = r.regimenes?.filter((g) => g.activo).map((g) => g.glosa ?? g.codigo);
+        const regimen = vigentes === undefined ? null : vigentes.join(', ') || 'ninguno';
         const filas: [string, string | number | null][] = [
+          ['Régimen tributario', regimen],
           ['Inicio de actividades', r.inicioActividades],
           ['Término de giro', r.terminoGiro],
           ['F29 todos los meses desde', r.obligadoF29Desde],
