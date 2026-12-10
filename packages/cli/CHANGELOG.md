@@ -9,6 +9,19 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.26.0 — 2026-12-10
+
+### Added
+
+- **`sii profile`** (#321, #320) lists the account's registered addresses (código de sucursal,
+  tipo, address, desde) and its actividades económicas (vigentes and terminadas: código, giro,
+  categoría, afecta IVA, inicio, término). Session-keyed, two SII calls; it shows your domicilio.
+
+### Changed
+
+- **`sii whoami`'s « Segunda categoría » reads « — » when no `SGPE` is in force** (#318), not
+  « no »: SII states nothing there.
+
 ## 0.25.0 — 2026-12-07
 
 ### Added

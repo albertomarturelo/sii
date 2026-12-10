@@ -4,6 +4,23 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.26.0 — 2026-12-10
+
+### Added
+
+- **`profile(runtime, { signal? })` (#321, #320, ADR-038)** reads what Mi SII registers for the
+  session principal: `{ rut, direcciones, actividades: { glosa, vigentes, terminadas,
+  errorTerminadas? } }`. Two paced calls to `CViewCarta.cgi` (`opc=112`, `opc=21`), session-keyed,
+  curated, no `raw`. `terminadas` is `null` when its call fails. A `signal` is checked between
+  the calls (ADR-031). New exported types `ProfileResult`, `Direccion`, `Actividad`,
+  `ActividadesEconomicas`, and the error class `ProfileError` (kind `sii_error`).
+
+### Changed
+
+- **`regimenTributario().segundaCategoria` is `null` when no `SGPE` is in force (#318):** an
+  empty atributos list, or only an ended or deleted `SGPE`. It used to be `false`. `false` now
+  needs a primera-categoría regime or an active `SGPE` naming another category.
+
 ## 0.25.0 — 2026-12-07
 
 ### Added

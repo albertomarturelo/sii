@@ -9,6 +9,19 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.26.0 — 2026-12-10
+
+### Added
+
+- **`profile`** (#321, #320, `readOnly`): the account's registered `direcciones` and its
+  `actividades` (`glosa`, `vigentes`, `terminadas`). Session-keyed, two SII calls; the
+  description declares the user's own domicilio as personal data.
+
+### Changed
+
+- **`whoami`'s `regimen.segundaCategoria` is `null` when no `SGPE` is in force** (#318), no longer
+  `false`.
+
 ## 0.25.0 — 2026-12-07
 
 ### Added

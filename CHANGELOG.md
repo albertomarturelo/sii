@@ -23,18 +23,35 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `sii profile` (MCP `profile`, core `profile`) reads what Mi SII registers for the
-  account: its `direcciones` (código de sucursal, SII's own `tipo`, calle, número, depto, comuna,
-  región, `desde`) and its `actividades` económicas (`glosa`, `vigentes`, `terminadas`, each with
-  `codigo`, `descripcion`, `categoria`, `afectaIva`, `fechaInicio`, `fechaTermino`). Session-keyed,
-  two paced SII calls, curated with no `raw`; `terminadas` is `null` (with `errorTerminadas`) when
-  its call fails. Core callers may pass `signal` (ADR-031). It exposes the user's own domicilio
-  (#321, #320, ADR-038).
-- **Changed:** `regimen.segundaCategoria` is `null`, no longer `false`, when the atributos hold no
-  active `SGPE` (an empty list, or only an ended one): neither case was observed live, and nothing
-  there states the category. `false` now needs the read to state it: a primera-categoría regime, or
-  an active `SGPE` naming another category. A consumer that stored `false` from 0.25.0 for such an
-  account should read it again. `alertas` is unchanged (#318).
+## 0.26.0 — 2026-12-10 — El perfil
+
+A minor release: a new verb, `profile`, reads what Mi SII registers for the account (#321, #320,
+ADR-038), and `segundaCategoria` no longer reads « no » where SII states nothing (#318).
+
+**`sii profile` (MCP `profile`).** The account's registration as Mi SII's home paints it, from
+`CViewCarta.cgi` `opc=112` and, for the ended activities, `opc=21`: two paced SII calls,
+browser-free.
+- `direcciones`: each with its código de sucursal, SII's own `tipo` (code and label), calle,
+  número, bloque, depto, villa, ciudad, comuna, región and `desde`, in SII's order. Casa matriz and
+  sucursal are not told apart beyond SII's `tipo`, which is listed verbatim.
+- `actividades`: SII's `glosa`, the `vigentes` and the `terminadas`, each with `codigo`,
+  `descripcion` (the giro), `categoria` (SII's own), `afectaIva`, `fechaInicio` and `fechaTermino`.
+  `terminadas` is `null`, with `errorTerminadas`, when its call fails: unknown, never « none ».
+- Session-keyed: no `--rut`, and refused while operating as a represented empresa. Curated, with
+  no `raw`: the owner's RUT, the rol, phones, mails and every third party (socios,
+  representantes) stay out. It exposes the user's own domicilio, as its help and tool description
+  say. Library callers may bound it with a `signal` (ADR-031).
+- Checked live on an empresa and a persona account. A sucursal row and an ended activity row have
+  not been observed yet: their shape comes from SII's own page code, and a mismatch is an error,
+  never a guess.
+
+**`regimen.segundaCategoria` is `null` when no `SGPE` is in force.** 0.25.0 answered `false` for an
+empty atributos list and for an account whose only `SGPE` had ended; neither was ever observed, and
+nothing there states the category. `false` now needs the read to state it: a primera-categoría
+regime, or an active `SGPE` naming another category. A consumer that stored `false` from 0.25.0
+for such an account should read it again. `alertas` is unchanged.
+
+A MINOR: one new verb and tool (an Added) and one change of value. Nothing breaks.
 
 ## 0.25.0 — 2026-12-07 — Los atributos
 
