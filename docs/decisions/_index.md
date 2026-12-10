@@ -42,3 +42,4 @@ Foundational decisions for the TypeScript rewrite. Lineage to the Python
 | 035 | [`alertas` reads F29 by año from SII's « Consulta Integral F29 », per month only where needed](035-f29-consulta-integral.md) | Accepted | 2026-11-12 |
 | 036 | [A catalog of simulated SII states that every facade, and every contributor PR, must ship](036-sii-scenario-catalog.md) | Accepted | 2026-11-12 |
 | 037 | [A model proposes issues — `proposed` in the repo, a redacted draft over the MCP](037-model-proposed-issues.md) | Accepted | 2026-11-20 |
+| 038 | [`profile` — the account's domicilio and actividades económicas, from Mi SII](038-profile-mi-sii-opc-112.md) | Accepted | 2026-12-10 |

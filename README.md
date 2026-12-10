@@ -24,7 +24,7 @@ conocimiento del SII y los guardrails se **portan**; el código se escribe nuevo
 Superficies de **lectura** operativas y validadas en vivo: autenticación
 (`auth`), representación (`operate`), **RCV**, **F22** (status / formulario /
 observaciones / historial / terceros), **F29** (Fase 1), **BTE/BHE**, **DTE autorizados**
-(consulta pública), **whoami**, **peticiones administrativas** (SISPAD), **bienes raíces**
+(consulta pública), **whoami**, **perfil** (tus direcciones registradas), **peticiones administrativas** (SISPAD), **bienes raíces**
 (predios y cuotas de contribuciones por pagar) y **alertas** (lo que el SII tiene pendiente
 contigo y no te avisa).
 
@@ -202,6 +202,7 @@ sii auth login
 sii alertas                    # lo que el SII tiene pendiente contigo y no te avisa
 sii peticiones list            # ¿tengo trámites detenidos ("en espera de Antecedentes")?
 sii bienes-raices list         # ¿debo cuotas de contribuciones?
+sii profile                    # ¿qué domicilio tengo registrado?
 sii rcv summary 2026-05        # resumen del RCV de compras
 sii f29 overview 2026          # posición de IVA mes a mes
 sii f29 pdf 2026-05            # descarga el PDF del F29 de mayo
@@ -435,6 +436,7 @@ en la conversación — lo abres tú desde la ruta que indica.
 - «Lista las boletas de honorarios que **recibí** en junio 2026.» → `bte_list`
 - «¿Tengo peticiones administrativas detenidas ante el SII (en espera de antecedentes)?» → `peticiones_list`
 - «¿A nombre de quién estoy registrado — razón social y correo?» → `whoami`
+- «¿Qué domicilio tengo registrado en el SII?» → `profile`
 - «¿Tengo cuotas de contribuciones vencidas?» → `bienes_raices_list`
 - «¿Qué tengo pendiente con el SII que no me hayan avisado?» → `alertas`
 - «Prepárame el F29 de mayo 2026 con la propuesta del SII y muéstrame el total.» → `f29_submit_preview` (luego `f29_submit` solo con tu aprobación)
@@ -484,6 +486,7 @@ Salida **JSON por defecto** (pipeable a `jq`); `--human` para lectura. El header
 | `sii dte pdf <folio> --empresa <rut> [--out]` | Descarga el PDF de un documento emitido |
 | `sii peticiones list [--rut]` | Peticiones administrativas (SISPAD) + su timeline de estados |
 | `sii whoami` | Razón social/nombre + correo de la cuenta autenticada |
+| `sii profile` | Tus direcciones registradas en el SII (casa matriz y sucursales): código, tipo, dirección y desde cuándo. Expone tu domicilio |
 | `sii bienes-raices list` | Predios por los que pagas contribuciones (Mi SII) y sus cuotas por pagar: vencidas, vigentes, vencimiento y total |
 | `sii alertas [--fuentes f22,f29,peticiones,bienes_raices] [--desde <fecha>]` | Lo que el SII tiene pendiente contigo y no te avisa (F22, F29, peticiones, contribuciones), con `id` estable; ~20 consultas al SII |
 
