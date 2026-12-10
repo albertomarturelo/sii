@@ -3,7 +3,7 @@
 **MCP (Model Context Protocol) server** — over stdio — that exposes Chile's **SII**
 (Servicio de Impuestos Internos) to **Claude Desktop** and **Claude Code**.
 Authenticated **reads** — RCV, F22, F29, boletas de honorarios (BHE),
-DTE-authorized (public), peticiones administrativas, bienes raíces, whoami — as `readOnly` tools,
+DTE-authorized (public), peticiones administrativas, bienes raíces, whoami, profile — as `readOnly` tools,
 plus `destructive`, confirm-gated **writes**: BHE emit (`bte_emit`) and F29 submit
 (`f29_submit`: SII's propuesta, or a month sin movimiento with `sinMovimiento`). A thin surface over
 [`@albertomarturelo/sii-core`](https://www.npmjs.com/package/@albertomarturelo/sii-core);

@@ -179,3 +179,9 @@ export class CarpetaError extends SiiError {}
  *  contract (a representing pointer, ADR-005). SII's message verbatim where one exists — never
  *  translated (ADR-004). A missing session is `SessionExpiredError`, not this. */
 export class BienesRaicesError extends SiiError {}
+
+/** SII rejected the Mi SII profile read (`CViewCarta.cgi opc=112`, ADR-038), the body was not the
+ *  observed shape ("scraper roto"), or the operation is invalid for its session-keyed contract (a
+ *  representing pointer, ADR-005). SII's message verbatim where one exists — never translated
+ *  (ADR-004). A missing session is `SessionExpiredError`, not this. */
+export class ProfileError extends SiiError {}

@@ -53,8 +53,8 @@ Top level:
 
 `contribuyente` (≈45 fields; **curated subset core reads is marked ✓**). The
 `whoami` surface (#70) reads `eMail` on top of the identity fields (razón
-social/nombre); a fuller `profile` (domicilio from `direcciones[]` + a `raw`)
-remains future — CONVENTIONS: curated + raw for 30+ fields:
+social/nombre). The domicilio is read by `profile` (ADR-038) from Mi SII's `opc=112`, the
+source SII's own page paints it from, not from this object's `direcciones[]`:
 
 | key | type | core reads | notes |
 | --- | --- | :---: | --- |

@@ -102,6 +102,15 @@ rule to `CONVENTIONS.md` (ADR-007).
   `xml_values` with in-house helpers (single- AND double-quoted; `formatMiles("<n>")` amounts);
   read JS-built `<select>` values from their backing map (`iddir1`), never from the static HTML.
   (ADR-017)
+- **Mi SII's `CViewCarta.cgi` is one JSON CGI behind many `opc` values; each read follows one
+  pattern (ADR-032, ADR-038).** `requestForm` with SII's own form (`misii.min.js` names the `opc`
+  of every panel), then `JSON.parse` and a zod envelope `.loose()`. `codigoResp` -2 is the dead
+  session (`SessionExpiredError`), checked before anything else; another non-zero code is SII's
+  `glosaRespuesta` verbatim; a body that is not JSON or not the observed envelope is "scraper
+  roto". Before wiring a new `opc`, POST it without cookies and record the answer. Field names
+  and the rules a panel applies (sort order, a blank phantom row SII's page hides) come from the
+  function that paints it, cited by name. Two facades use it: `opc=34` (bienes raíces) and
+  `opc=112` (profile); a third shares a helper with them.
 - **Authenticated GWT-RPC read facades go through `PortalSession.requestText` (a cold replay),
   NOT `requestJson` (ADR-020).** The legacy GWT apps (`www3.sii.cl/sispadinternet` — peticiones
   administrativas; F29 Fase 2 later) speak GWT-RPC: a `text/x-gwt-rpc` POST (`5|0|7|…`) returning a
