@@ -4,6 +4,16 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.27.0 — 2026-12-10
+
+### Added
+
+- **`regimenTributario().regimenes` (#319)**, also on `whoami`'s `regimen`: the atributos whose
+  code Mi SII paints as « Régimen Tributario », each `{ codigo, id, glosa, fechaInicio, activo }`,
+  in SII's order; `[]` when none, `null` when the atributos were not read. `id` is typed only for
+  a code observed live (`14D1` → `pro_pyme_general`), else `null`. New exported types
+  `RegimenDeclarado` and `RegimenId`.
+
 ## 0.26.0 — 2026-12-10
 
 ### Added
