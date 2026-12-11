@@ -362,3 +362,11 @@ rule to `CONVENTIONS.md` (ADR-007).
   keys to print; for the rest print only the key and its shape (`str(7)`, `null`). Mask a value
   (letters → `a`, digits → `9`) before showing it, and show it only once the mask proves it holds
   no identity.
+- **Which codes form a category is taken from SII's own renderer, and the citation names its
+  lasting logic (#319).** No public SII catalog of `atrCodigo` exists, but Mi SII's
+  `displayAttrCntrRiac` (`misii.min.js`) decides what it paints as « Régimen Tributario ». That
+  set is the source, cited as `renderer`. Cite the condition the page acts on (its
+  `if (atrCodigo == …)` chain), never a side array SII marks as temporary diagnostics: the array
+  can go while the rule stays. The renderer gives membership, not meaning. A code's meaning is
+  its `descAtrCodigo`, so only a label observed live earns a typed id; every other member reads
+  `id: null` with SII's own label, never a name guessed from the code's spelling.
