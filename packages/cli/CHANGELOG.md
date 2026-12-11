@@ -9,6 +9,13 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.27.0 — 2026-12-10
+
+### Added
+
+- **`sii whoami`** (#319) returns `regimen.regimenes`, the régimen tributario as SII names it, and
+  `--human` prints a « Régimen tributario » row with the ones in force (« ninguno » when none).
+
 ## 0.26.0 — 2026-12-10
 
 ### Added

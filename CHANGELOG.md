@@ -23,9 +23,21 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `whoami` `regimen.regimenes`, the régimen tributario as SII states it (`codigo`, SII's
-  own `glosa`, `fechaInicio`, `activo`, a typed `id` where the code was observed live, else
-  `null`); `sii whoami --human` prints it (#319).
+## 0.27.0 — 2026-12-10 — El régimen
+
+A minor release: `whoami` names the régimen tributario the way SII states it (#319).
+
+**`regimen.regimenes`.** One entry per atributo whose code Mi SII itself paints as « Régimen
+Tributario » (`R14A`, `S14B`, `CRRP`, `CS14`, `14D1`, `14TT`, `M14A`, `M14G`, from its own page
+code), in SII's order, ended ones included.
+- Each entry: `codigo`, SII's own `glosa`, `fechaInicio`, `activo` and a typed `id`.
+- The `id` is set only where the code was observed live: `14D1` → `pro_pyme_general`. Every other
+  code reads `id: null` and keeps its code and SII's label; nothing is guessed from the code.
+- `[]` when the atributos were read and none is a régimen code; `null` when they were not read.
+- `sii whoami --human` prints a « Régimen tributario » row with the régimenes in force.
+- The F29 obligation (`obligadoF29Desde`) and `alertas` are unchanged.
+
+A MINOR: one new result field (an Added). Nothing breaks.
 
 ## 0.26.0 — 2026-12-10 — El perfil
 

@@ -9,6 +9,13 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.27.0 — 2026-12-10
+
+### Added
+
+- **`whoami`** (#319) returns `regimen.regimenes`: `codigo`, SII's `glosa`, `fechaInicio`,
+  `activo` and a typed `id` (`null` for a code not observed yet: read `glosa`).
+
 ## 0.26.0 — 2026-12-10
 
 ### Added
