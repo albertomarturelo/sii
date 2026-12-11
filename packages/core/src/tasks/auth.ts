@@ -13,6 +13,8 @@ import type {
   LoginSource,
   RegimenTributario,
   AtributoCurado,
+  RegimenDeclarado,
+  RegimenId,
   WhoamiOptions,
 } from '../auth/index.js';
 import type { Runtime } from '../seams/index.js';
@@ -89,5 +91,7 @@ export type {
   LoginSource,
   RegimenTributario,
   AtributoCurado,
+  RegimenDeclarado,
+  RegimenId,
   WhoamiOptions,
 };

@@ -23,6 +23,10 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Added:** `whoami` `regimen.regimenes`, the régimen tributario as SII states it (`codigo`, SII's
+  own `glosa`, `fechaInicio`, `activo`, a typed `id` where the code was observed live, else
+  `null`); `sii whoami --human` prints it (#319).
+
 ## 0.26.0 — 2026-12-10 — El perfil
 
 A minor release: a new verb, `profile`, reads what Mi SII registers for the account (#321, #320,

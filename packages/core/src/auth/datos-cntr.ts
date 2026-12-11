@@ -39,6 +39,10 @@ const DatosCntr = z
         z
           .object({
             atrCodigo: z.string().nullish(),
+            // SII's own label for the code (#319): catalog text such as « REGIMEN PRO PYME
+            // GENERAL (14D) », read only for the régimen codes. `.catch(null)`: another type loses
+            // the label, never the atributo.
+            descAtrCodigo: z.string().nullish().catch(null),
             fechaInicio: z.string().nullish(),
             fechaTermino: z.unknown().optional(),
             eliminado: z.unknown().optional(),
@@ -129,6 +133,28 @@ export interface RegimenTributario {
   readonly segundaCategoria: boolean | null;
   /** The F29 due day: `autorizadoDeclararDia20` `"S"` ⇒ 20, `"N"` ⇒ 12, anything else `null`. */
   readonly diaF29: 12 | 20 | null;
+  /** The régimen tributario SII states (#319): every atributo whose code Mi SII paints as
+   *  « Régimen Tributario », in SII's order, ended ones included (`activo` says which).
+   *  `[]`: the atributos were read and none is a régimen code. `null`: not read. */
+  readonly regimenes: readonly RegimenDeclarado[] | null;
+}
+
+/** A typed id for a régimen code whose meaning was observed live. Grows only with a citation. */
+export type RegimenId = 'pro_pyme_general';
+
+/** One régimen tributario as SII states it. */
+export interface RegimenDeclarado {
+  /** `atrCodigo`, trimmed: one of Mi SII's régimen codes (`14D1`, `R14A`, …). */
+  readonly codigo: string;
+  /** The typed id when the code's meaning was observed live; `null` for a code SII lists as a
+   *  régimen but not observed yet: read `glosa`, never guess from the code. */
+  readonly id: RegimenId | null;
+  /** SII's own label (`descAtrCodigo`), whitespace collapsed; `null` when SII sent none. */
+  readonly glosa: string | null;
+  /** `fechaInicio` as YYYY-MM-DD; `null` when absent or not `DD-MM-YYYY`. */
+  readonly fechaInicio: string | null;
+  /** No `fechaTermino` and not `eliminado`: the régimen is in force. */
+  readonly activo: boolean;
 }
 
 type Atributo = NonNullable<DatosCntr['atributos']>[number];
@@ -159,6 +185,21 @@ const REGIMEN_PRIMERA_CATEGORIA = new Set([
 const SEGUNDA_CATEGORIA = /Categor\S*a\s+Contribuyente\s*=\s*2\s*$/i;
 // The category stated at all, whichever it is.
 const CATEGORIA = /Categor\S*a\s+Contribuyente\s*=/i;
+
+// What SII itself calls the « Régimen Tributario » (#319): Mi SII's `displayAttrCntrRiac`
+// (misiir.sii.cl/misii/js/misii.min.js, read 2026-12-10) pushes into `regimenLabels`, painted into
+// `txtRegimenTributario`, the `descAtrCodigo` of exactly the atributos its `if (atrCodigo == "R14A"
+// || …)` chain matches: these codes. A diagnostic array beside it (`CODIGOS_REGIMEN`, marked by SII
+// as temporary) repeats the same eight; the chain is the rule. Which régimen each code is, SII
+// states in `descAtrCodigo`, not in its JS: only an observed label gets a typed id below. `EMTP`
+// (« EMPRESA DE MENOR TAMANO ») is commented out of the chain, so it is a size, not a régimen;
+// `CPYM` is the contabilidad SII prints beside `14D1`, not a régimen either.
+const CODIGOS_REGIMEN = new Set(['R14A', 'S14B', 'CRRP', 'CS14', '14D1', '14TT', 'M14A', 'M14G']);
+
+// Each code's typed id, from its observed `descAtrCodigo` only. An entry joins with its citation.
+const REGIMEN_ID: Readonly<Record<string, RegimenId>> = {
+  '14D1': 'pro_pyme_general', // « REGIMEN PRO PYME GENERAL (14D) », observed 2026-10-23 on an empresa
+};
 
 /** YYYY-MM-DD for a real calendar date, else null. */
 function fecha(y: number, m: number, d: number): string | null {
@@ -215,6 +256,24 @@ function segundaCategoria(atributos: readonly Atributo[] | null | undefined): bo
   return false;
 }
 
+function regimenes(atributos: readonly Atributo[] | null | undefined): RegimenDeclarado[] | null {
+  if (!atributos) return null; // not read: unknown, never « no régimen »
+  const out: RegimenDeclarado[] = [];
+  for (const a of atributos) {
+    const codigo = a.atrCodigo?.trim() ?? '';
+    if (!CODIGOS_REGIMEN.has(codigo)) continue;
+    const glosa = typeof a.descAtrCodigo === 'string' ? normalizarTexto(a.descAtrCodigo) : '';
+    out.push({
+      codigo,
+      id: REGIMEN_ID[codigo] ?? null,
+      glosa: glosa || null,
+      fechaInicio: fechaAtributo(a.fechaInicio),
+      activo: activo(a),
+    });
+  }
+  return out;
+}
+
 /** The regime, derived from the `DatosCntrNow` the caller already read: no request. */
 export function regimenTributario(datos: DatosCntr | null): RegimenTributario {
   const c = datos?.contribuyente;
@@ -228,6 +287,7 @@ export function regimenTributario(datos: DatosCntr | null): RegimenTributario {
     segundaCategoria: segundaCategoria(datos?.atributos),
     // `"S"` observed 2026-10-23 (empresa) and 2026-11-18 (persona, #257).
     diaF29: flag === 'S' ? 20 : flag === 'N' ? 12 : null,
+    regimenes: regimenes(datos?.atributos),
   };
 }
 
@@ -251,7 +311,9 @@ export interface AtributoCurado {
   readonly valor?: string;
 }
 
-function normalizarValor(valor: string): string {
+/** SII's text with whitespace runs collapsed and each run of control characters (SII writes
+ *  U+001A where an accent goes, #245) shown as one U+FFFD. */
+function normalizarTexto(valor: string): string {
   return valor
     .replace(/\s+/g, ' ')
     .replace(/[\u0000-\u001f\u007f]+/g, '\ufffd')
@@ -269,7 +331,7 @@ export function atributosCurados(datos: DatosCntr | null): readonly AtributoCura
       codigo,
       fechaInicio: fechaAtributo(a.fechaInicio),
       activo: activo(a),
-      ...(codigo === 'SGPE' && typeof valor === 'string' && { valor: normalizarValor(valor) }),
+      ...(codigo === 'SGPE' && typeof valor === 'string' && { valor: normalizarTexto(valor) }),
     };
   });
 }
