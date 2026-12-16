@@ -126,9 +126,13 @@ Read-only unless stated. `<periodo>` is `YYYY-MM` (or `YYYYMM`); `<año>` is `YY
 | `sii f29 overview [desde] [hasta]` | Month-by-month position: estado, folio, declared `total` |
 | `sii f29 submit <periodo>` / `… --confirm <total>` | **Writes.** The filing preview (leaves a draft «Guardada» at SII) / FILES the F29. Only as § 6.2 says |
 | `sii f29 pdf <periodo> [--tipo compacto\|solemne\|ambos]` | Downloads the filed F29 PDF to a local folder and returns its path, never the bytes. The compacto is also the payment receipt when the período was paid. |
-| `sii rcv summary <periodo> [--venta]` | Totals per document type: COMPRAS (default) or VENTAS |
-| `sii rcv list <periodo> --tipo <código> [--venta]` | The documents of one DTE type |
-| `sii rcv all <periodo> [--venta]` | Every document of every type in one session |
+| `sii rcv summary <periodo> [--venta\|--seccion <s>]` | Totals per document type: COMPRAS (default) or VENTAS |
+| `sii rcv list <periodo> --tipo <código> [--venta\|--seccion <s>]` | The documents of one DTE type |
+| `sii rcv all <periodo> [--venta\|--seccion <s>]` | Every document of every type in one session |
+
+`--seccion` picks a section of the Registro de Compras: `registro` (default), `pendiente`
+(received, no acuse or reclamo yet), `no-incluir` or `reclamado`. COMPRAS only: with `--venta`
+it is a `validation` error. The JSON names the section read in `seccion`.
 | `sii f22 status [año]` / `formulario <año>` / `observaciones <año>` / `historial <año>` | The annual return: estado, the grouped form, SII's observaciones, the event timeline. A folio SII cannot serve comes back in `historial`'s `foliosConError`, with `motivo` `sii_no_entrega_historial` (a folio anulado: SII's own web fails too; say so, never retry) or `sii_error` |
 | `sii f22 terceros <año>` / `sii f22 terceros <año> --dj <código> [--pagina <n>]` | What employers, banks, AFP, AGF and corredoras reported about the user in their declaraciones juradas, which is what an observación (e.g. B102) is checked against. `<año>` is the año tributario (2026 = income of 2025). Without `--dj`: the per-DJ resumen with its totals, in ONE SII call; start there. With `--dj`: that DJ's rows (folio, declarante RUT + name, fecha, `estado`, `campos`), every page of 10 up to 30, or one with `--pagina`. The rows are third-party data. Read one DJ at a time, only the ones the question needs. Either mode costs one more call (Mi SII) when the session has no cached own name, read to drop it from the rows. |
 | `sii bte list <periodo> [--recibidas]` | Boletas de honorarios (no browser needed since #222) |

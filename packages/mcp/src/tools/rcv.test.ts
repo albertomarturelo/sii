@@ -96,4 +96,40 @@ describe('@albertomarturelo/sii-mcp rcv tools (in-memory client, fake runtime, n
     const { tools } = await client.listTools();
     expect(tools.find((t) => t.name === 'rcv_all')?.annotations?.readOnlyHint).toBe(true);
   });
+  it('rcv_summary takes a seccion and rejects one outside the enum (#337)', async () => {
+    let estado: unknown;
+    const runtime: Runtime = {
+      clock: new testing.FixedClock(new Date('2026-06-27T12:00:00Z')),
+      audit: new testing.RecordingAuditSink(),
+      store: new testing.InMemoryKeyValueStore(),
+      portal: new testing.FakePortalDriver({
+        loginSession: { landingUrl: HOSTS.miSii, evaluate: datos, storageState: { cookies: [] } },
+        restoreSession: {
+          landingUrl: HOSTS.miSii,
+          evaluate: datos,
+          requestJson: (_url: string, options?: unknown) => {
+            estado = (options as { body: { data: { estadoContab: unknown } } }).body.data
+              .estadoContab;
+            return { respEstado: { codRespuesta: 3 }, data: null };
+          },
+          cookies: { TOKEN: 't' },
+        },
+      }),
+    };
+    const client = await connect(runtime);
+    await testing.seedSession(runtime);
+
+    const res = await client.callTool({
+      name: 'rcv_summary',
+      arguments: { periodo: '2026-06', seccion: 'RECLAMADO' },
+    });
+    expect(JSON.parse(toolText(res))).toMatchObject({ seccion: 'RECLAMADO', rows: [] });
+    expect(estado).toBe('RECLAMADO');
+
+    const bad = await client.callTool({
+      name: 'rcv_summary',
+      arguments: { periodo: '2026-06', seccion: 'PENDIENTES' },
+    });
+    expect(bad.isError).toBe(true);
+  });
 });

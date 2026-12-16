@@ -8,8 +8,8 @@ import { DEFAULT_SETTINGS } from '../config/index.js';
 import { RcvError } from '../errors/index.js';
 import { Periodo } from '../periodo/index.js';
 import { Rut } from '../rut/index.js';
-import { fetchRcvDetalle, fetchRcvResumen } from '../portal/rcv.js';
-import type { RcvDetalle, RcvDetalleDoc, RcvResumen, RcvSide } from '../portal/rcv.js';
+import { assertRcvSeccion, fetchRcvDetalle, fetchRcvResumen } from '../portal/rcv.js';
+import type { RcvDetalle, RcvDetalleDoc, RcvResumen, RcvSeccion, RcvSide } from '../portal/rcv.js';
 import type { AuditEntry, Runtime } from '../seams/index.js';
 
 export type {
@@ -17,13 +17,18 @@ export type {
   RcvDetalleDoc,
   RcvResumen,
   RcvResumenRow,
+  RcvSeccion,
   RcvSide,
 } from '../portal/rcv.js';
+export { RCV_SECCIONES } from '../portal/rcv.js';
 
 interface RcvResumenArgs {
   /** Tax period, `YYYYMM` / `YYYY-MM`. Validated locally before any session. */
   readonly periodo: string;
   readonly side: RcvSide;
+  /** The Registro de Compras' section (`REGISTRO` by default). COMPRA only: another
+   *  section with VENTA is refused before any session. */
+  readonly seccion?: RcvSeccion;
   /** Per-call operating RUT override (must be in the operable set); else the pointer. */
   readonly rut?: string;
 }
@@ -48,6 +53,7 @@ export interface RcvDetalleAll {
   readonly rut: string;
   readonly periodo: string; // YYYY-MM
   readonly side: RcvSide;
+  readonly seccion: RcvSeccion;
   /** All docs across all types, each carrying its `codigoTipoDoc`. */
   readonly docs: readonly RcvDetalleAllDoc[];
   /** true when ≥1 type was rejected by SII (its docs are absent from `docs`). */
@@ -59,6 +65,13 @@ export interface RcvDetalleAll {
 // exactOptionalPropertyTypes: only set `rut` when actually overriding.
 const sessionOpts = (rut?: string): { rut?: string } => (rut !== undefined ? { rut } : {});
 
+/** The section, defaulted and checked against the side before any session opens. */
+function seccionOf(args: RcvResumenArgs): RcvSeccion {
+  const seccion = args.seccion ?? 'REGISTRO';
+  assertRcvSeccion(args.side, seccion);
+  return seccion;
+}
+
 // `extra` is `Partial<AuditEntry>` so the typed optional fields (durationMs, rutAuth)
 // stay typed and arbitrary keys (periodo, side, …) ride the entry's index signature —
 // no cast needed.
@@ -68,6 +81,7 @@ function audit(runtime: Runtime, action: string, result: string, extra: Partial<
 
 export async function rcvSummary(runtime: Runtime, args: RcvResumenArgs): Promise<RcvResumen> {
   const periodo = Periodo.parse(args.periodo); // fail fast on a bad period — no session opened
+  const seccion = seccionOf(args);
   const start = runtime.clock.now().getTime();
   try {
     const { res, sessionRut } = await withSession(
@@ -77,6 +91,7 @@ export async function rcvSummary(runtime: Runtime, args: RcvResumenArgs): Promis
           rut: Rut.parse(ctx.operatingRut),
           periodo,
           side: args.side,
+          seccion,
         }),
         sessionRut: ctx.sessionRut,
       }),
@@ -86,18 +101,24 @@ export async function rcvSummary(runtime: Runtime, args: RcvResumenArgs): Promis
       rut: res.rut,
       periodo: periodo.canonical,
       side: args.side,
+      seccion,
       durationMs: runtime.clock.now().getTime() - start,
       ...(res.rut !== sessionRut ? { rutAuth: sessionRut } : {}),
     });
     return res;
   } catch (e) {
-    audit(runtime, 'rcv_resumen', 'failed', { periodo: periodo.canonical, side: args.side });
+    audit(runtime, 'rcv_resumen', 'failed', {
+      periodo: periodo.canonical,
+      side: args.side,
+      seccion,
+    });
     throw e;
   }
 }
 
 export async function rcvList(runtime: Runtime, args: RcvDetalleArgs): Promise<RcvDetalle> {
   const periodo = Periodo.parse(args.periodo);
+  const seccion = seccionOf(args);
   const start = runtime.clock.now().getTime();
   try {
     const { res, sessionRut } = await withSession(
@@ -108,6 +129,7 @@ export async function rcvList(runtime: Runtime, args: RcvDetalleArgs): Promise<R
           periodo,
           side: args.side,
           codigoTipoDoc: args.codigoTipoDoc,
+          seccion,
         }),
         sessionRut: ctx.sessionRut,
       }),
@@ -117,6 +139,7 @@ export async function rcvList(runtime: Runtime, args: RcvDetalleArgs): Promise<R
       rut: res.rut,
       periodo: periodo.canonical,
       side: args.side,
+      seccion,
       codigoTipoDoc: args.codigoTipoDoc,
       durationMs: runtime.clock.now().getTime() - start,
       ...(res.rut !== sessionRut ? { rutAuth: sessionRut } : {}),
@@ -126,6 +149,7 @@ export async function rcvList(runtime: Runtime, args: RcvDetalleArgs): Promise<R
     audit(runtime, 'rcv_detalle', 'failed', {
       periodo: periodo.canonical,
       side: args.side,
+      seccion,
       codigoTipoDoc: args.codigoTipoDoc,
     });
     throw e;
@@ -148,13 +172,14 @@ export async function rcvList(runtime: Runtime, args: RcvDetalleArgs): Promise<R
  *  the whole read. */
 export async function rcvListAll(runtime: Runtime, args: RcvResumenArgs): Promise<RcvDetalleAll> {
   const periodo = Periodo.parse(args.periodo); // fail fast on a bad period — no session opened
+  const seccion = seccionOf(args);
   const start = runtime.clock.now().getTime();
   try {
     const { res, sessionRut } = await withSession(
       runtime,
       async (session, ctx) => {
         const rut = Rut.parse(ctx.operatingRut); // body-RUT: operate/--rut selects it
-        const resumen = await fetchRcvResumen(session, { rut, periodo, side: args.side });
+        const resumen = await fetchRcvResumen(session, { rut, periodo, side: args.side, seccion });
         // The DTE types present this period. Skip rows with no type code, and dedupe
         // defensively in case the resumen ever repeats one.
         const tipos = [
@@ -175,6 +200,7 @@ export async function rcvListAll(runtime: Runtime, args: RcvResumenArgs): Promis
               periodo,
               side: args.side,
               codigoTipoDoc,
+              seccion,
             });
             for (const doc of detalle.docs) docs.push({ ...doc, codigoTipoDoc });
           } catch (e) {
@@ -192,6 +218,7 @@ export async function rcvListAll(runtime: Runtime, args: RcvResumenArgs): Promis
             rut: rut.canonical,
             periodo: periodo.formatted,
             side: args.side,
+            seccion,
             docs,
             incomplete: rejectedTypes.length > 0,
             rejectedTypes,
@@ -205,6 +232,7 @@ export async function rcvListAll(runtime: Runtime, args: RcvResumenArgs): Promis
       rut: res.rut,
       periodo: periodo.canonical,
       side: args.side,
+      seccion,
       count: res.docs.length,
       incomplete: res.incomplete,
       durationMs: runtime.clock.now().getTime() - start,
@@ -212,7 +240,11 @@ export async function rcvListAll(runtime: Runtime, args: RcvResumenArgs): Promis
     });
     return res;
   } catch (e) {
-    audit(runtime, 'rcv_detalle_all', 'failed', { periodo: periodo.canonical, side: args.side });
+    audit(runtime, 'rcv_detalle_all', 'failed', {
+      periodo: periodo.canonical,
+      side: args.side,
+      seccion,
+    });
     throw e;
   }
 }

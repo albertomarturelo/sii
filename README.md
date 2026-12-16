@@ -464,9 +464,13 @@ Salida **JSON por defecto** (pipeable a `jq`); `--human` para lectura. El header
 | `sii auth status [--refresh]` | Quién soy / a nombre de quién opero / si hay bloqueo de login (`--refresh` lee del portal) |
 | `sii auth logout` | Cierra sesión (cierre server best-effort + wipe local) |
 | `sii operate <rut> \| --self \| --list` | Elige el RUT a nombre del cual actuar / lista el set operable |
-| `sii rcv summary <periodo>` | Resumen del Registro de Compras y Ventas |
-| `sii rcv list <periodo> [--compra\|--venta] [--rut]` | Detalle de documentos de UN tipo del RCV |
-| `sii rcv all <periodo> [--venta] [--rut]` | Detalle de TODOS los tipos del RCV en una tabla plana (una sola sesión) |
+| `sii rcv summary <periodo> [--venta\|--seccion <s>] [--rut]` | Resumen del Registro de Compras y Ventas |
+| `sii rcv list <periodo> --tipo <código> [--venta\|--seccion <s>] [--rut]` | Detalle de documentos de UN tipo del RCV |
+| `sii rcv all <periodo> [--venta\|--seccion <s>] [--rut]` | Detalle de TODOS los tipos del RCV en una tabla plana (una sola sesión) |
+
+`--seccion` elige la sección del Registro de **Compras**: `registro` (por defecto),
+`pendiente` (facturas recibidas aún sin acuse ni reclamo), `no-incluir` o `reclamado`.
+VENTAS no tiene secciones.
 | `sii f22 status [año]` | Estado de la Renta anual (F22); sin año → overview multi-año |
 | `sii f22 formulario <año>` | Formulario F22 completo, agrupado (ingresos/deducciones/retenciones/resultado) |
 | `sii f22 observaciones <año> [--folio]` | Observaciones/inconsistencias del F22 |

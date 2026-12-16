@@ -50,12 +50,15 @@ Namespace prefix: `cl.sii.sdi.lob.diii.consdcv.data.api.interfaces.`. GET → 40
     "rutEmisor": "<operating RUT digits>",
     "dvEmisor": "<operating RUT DV>",
     "ptributario": "<YYYYMM>",
-    "estadoContab": "REGISTRO",
+    "estadoContab": "REGISTRO | PENDIENTE | NO_INCLUIR | RECLAMADO",
     "operacion": "COMPRA | VENTA",
     "busquedaInicial": true
   }
 }
 ```
+
+`busquedaInicial` goes on Registro's resumen only; the other three sections send none (see
+« Secciones del Registro de Compras »).
 
 ### Request body — detalle
 
@@ -97,6 +100,8 @@ envelope level (the UI sums rows client-side).
 | razón social | `detRznSoc` (`rznSoc`) | PII |
 | fecha emisión | `detFchDoc` | `DD/MM/YYYY` → ISO `YYYY-MM-DD` |
 | fecha recepción | `detFecRecepcion` | `DD/MM/YYYY HH:MM:SS` → ISO |
+| fecha acuse | `detFecAcuse` | from SII's renderer (bundle 2026-12-16), not yet observed filled; same normalisation |
+| fecha reclamo | `detFecReclamado` | from SII's renderer (bundle 2026-12-16), not yet observed filled; same normalisation |
 | montos exento/neto/IVA/total | `detMntExe` / `detMntNeto` / `detMntIVA` / `detMntTotal` | |
 | evento receptor (+ leyenda) | `detEventoReceptor` / `detEventoReceptorLeyenda` | |
 
@@ -119,9 +124,53 @@ Confirmed live: a persona's self VENTA and a represented empresa's COMPRA both r
 
 ## Curated shapes
 
-- `RcvResumen { rut, periodo, side, rows: RcvResumenRow[], totalDocumentos }`.
-- `RcvDetalle { rut, periodo, side, codigoTipoDoc, docs: RcvDetalleDoc[] }`, each doc
-  curated (~11 fields) + `raw`.
+- `RcvResumen { rut, periodo, side, seccion, rows: RcvResumenRow[], totalDocumentos }`.
+- `RcvDetalle { rut, periodo, side, seccion, codigoTipoDoc, docs: RcvDetalleDoc[] }`, each doc
+  curated (~13 fields) + `raw`.
+
+## Secciones del Registro de Compras (#337)
+
+SII's FAQ 001.003.6972 names four sections of the Registro de Compras. The SPA selects one
+with `estadoContab`.
+
+**From the SPA's bundle** (`https://www4.sii.cl/consdcvinternetui/app.full.min.js`, served
+without a session, read 2026-12-16):
+
+- `Constantes`: `ESTADO_CONTAB_REGISTRO: "REGISTRO"`, `ESTADO_CONTAB_PENDIENTE: "PENDIENTE"`,
+  `ESTADO_CONTAB_NO_INCLUIR: "NO_INCLUIR"`, `ESTADO_CONTAB_RECLAMADO: "RECLAMADO"`.
+- One controller per section, all COMPRA: `CompraRegCtrl` (sección 1), `CompraPenCtrl` (2),
+  `CompraNoInCtrl` (3), `CompraRecCtrl` (4). **VENTA has no sections**: `VentaCtrl` reads its
+  resumen with `REGISTRO`. The core refuses another section with VENTA locally
+  (`ValidationError`, kind `validation`) instead of sending a body SII's client never sends.
+- Resumen body: Registro uses `getDataReg` (adds `busquedaInicial`); Pendientes, No incluir
+  and Reclamados use `getData` (no `busquedaInicial`).
+- Detalle body: `DetalleCtrl` sends the active section's `estadoContab` on `getDetalleCompra`.
+  Its VENTA call sends `operacion: ""` and `estadoContab: ""`; ours keeps `VENTA` / `REGISTRO`,
+  live-validated 2026-06-28, and is not changed.
+- The detalle table's template, per section:
+
+  | sección | dates painted | event label |
+  | --- | --- | --- |
+  | Registro (1), No incluir (3) | `detFecRecepcion`, `detFecAcuse` | `detEventoReceptor` (`C`, `A`, `P`, `G`, `I`), tooltip `detEventoReceptorLeyenda` |
+  | Pendientes (2) | `detFecRecepcion` only | none; a « Dar Acuse de Recibo » button for tipos 33/34/43 (a write, out of scope) |
+  | Reclamados (4) | `detFecRecepcion`, `detFecReclamado` | none |
+
+  The VENTA template paints `detFecAcuse` with the label and `detFecReclamado` with `R`.
+
+**Observed live 2026-12-16** (read only, `getResumen` COMPRA): SII accepts all four values.
+An empty section answers `codRespuesta` 3 with `data` empty and the same envelope keys as
+Registro (`data`, `totDocRes`, `tieneEmisorAgresivo`, `pDB`, `verF29`, `dataCabecera`,
+`metaData`, `respEstado`), so it reads as an empty result.
+
+**Still to observe** on an account with a factura received less than 8 days ago and no answer
+(the issue stays open for it):
+
+- which `ptributario` lists a pending document (the período of its emisión, or of its
+  recepción);
+- on a Pendientes row: whether `detFecRecepcion` is filled and is the date and time of
+  reception at the SII, and what `detEventoReceptor` carries with no event and after an
+  acceptance of the content alone;
+- `detFecAcuse` / `detFecReclamado` filled, in the format the normalisation expects.
 
 ## Live findings (2026-06-28, persona-natural session, read-only)
 
@@ -141,6 +190,6 @@ Confirmed live: a persona's self VENTA and a represented empresa's COMPRA both r
 
 ## TODO — remaining
 
-Observe the full `respEstado` code map (auth/expired, rate-limit, bad-params) and the
+The « Still to observe » list of the sections above. Observe the full `respEstado` code map (auth/expired, rate-limit, bad-params) and the
 detalle response for a represented empresa; capture VENTA resumen field names against
 non-empty data (only COMPRA had volume in the validated session).

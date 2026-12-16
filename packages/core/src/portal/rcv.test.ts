@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { FakePortalSession } from '../adapters/fake/index.js';
 import { Rut } from '../rut/index.js';
 import { Periodo } from '../periodo/index.js';
-import { NetworkError, RcvError, SessionExpiredError } from '../errors/index.js';
+import { NetworkError, RcvError, SessionExpiredError, ValidationError } from '../errors/index.js';
 import { fetchRcvResumen, fetchRcvDetalle } from './rcv.js';
 
 // Synthetic data only (no real PII, no SII): operating 20.000.042-0, emisor 77.777.777-7.
@@ -171,5 +171,151 @@ describe('RCV facade (fake session, synthetic envelopes, no SII)', () => {
     await expect(
       fetchRcvResumen(s, { rut: RUT, periodo: PERIODO, side: 'COMPRA' }),
     ).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe('RCV Compra sections (#337; bundle 2026-12-16, synthetic envelopes)', () => {
+  const EMPTY = { respEstado: { codRespuesta: 3, msgeRespuesta: null }, data: null };
+
+  it('the default resumen body is byte for byte the Registro body sent before sections', async () => {
+    const s = session(() => EMPTY);
+    const res = await fetchRcvResumen(s, { rut: RUT, periodo: PERIODO, side: 'COMPRA' });
+    expect(res.seccion).toBe('REGISTRO');
+    expect(JSON.stringify(reqBody(s))).toBe(
+      JSON.stringify({
+        rutEmisor: '20000042',
+        dvEmisor: '0',
+        ptributario: '202606',
+        estadoContab: 'REGISTRO',
+        operacion: 'COMPRA',
+        busquedaInicial: true,
+      }),
+    );
+  });
+
+  it('the default detalle body is byte for byte the Registro body sent before sections', async () => {
+    const s = session(() => EMPTY);
+    await fetchRcvDetalle(s, { rut: RUT, periodo: PERIODO, side: 'VENTA', codigoTipoDoc: '33' });
+    expect(JSON.stringify(reqBody(s))).toBe(
+      JSON.stringify({
+        rutEmisor: '20000042',
+        dvEmisor: '0',
+        ptributario: '202606',
+        estadoContab: 'REGISTRO',
+        operacion: 'VENTA',
+        codTipoDoc: '33',
+        accionRecaptcha: 'RCV_DETV',
+        tokenRecaptcha: 't-o-k-e-n-web',
+      }),
+    );
+  });
+
+  it.each(['PENDIENTE', 'NO_INCLUIR', 'RECLAMADO'] as const)(
+    "resumen %s sends its estadoContab without busquedaInicial (the SPA's getData)",
+    async (seccion) => {
+      const s = session(() => EMPTY);
+      const res = await fetchRcvResumen(s, {
+        rut: RUT,
+        periodo: PERIODO,
+        side: 'COMPRA',
+        seccion,
+      });
+      expect(res.seccion).toBe(seccion);
+      expect(JSON.stringify(reqBody(s))).toBe(
+        JSON.stringify({
+          rutEmisor: '20000042',
+          dvEmisor: '0',
+          ptributario: '202606',
+          estadoContab: seccion,
+          operacion: 'COMPRA',
+        }),
+      );
+    },
+  );
+
+  it("detalle sends the section's estadoContab", async () => {
+    const s = session(() => EMPTY);
+    const res = await fetchRcvDetalle(s, {
+      rut: RUT,
+      periodo: PERIODO,
+      side: 'COMPRA',
+      codigoTipoDoc: '33',
+      seccion: 'PENDIENTE',
+    });
+    expect(res.seccion).toBe('PENDIENTE');
+    expect(reqBody(s)).toMatchObject({ estadoContab: 'PENDIENTE', codTipoDoc: '33' });
+  });
+
+  it('an empty section (codRespuesta 3, observed live 2026-12-16) is an empty result', async () => {
+    const s = session(() => EMPTY);
+    const resumen = await fetchRcvResumen(s, {
+      rut: RUT,
+      periodo: PERIODO,
+      side: 'COMPRA',
+      seccion: 'RECLAMADO',
+    });
+    expect(resumen.rows).toEqual([]);
+    const detalle = await fetchRcvDetalle(s, {
+      rut: RUT,
+      periodo: PERIODO,
+      side: 'COMPRA',
+      codigoTipoDoc: '33',
+      seccion: 'RECLAMADO',
+    });
+    expect(detalle.docs).toEqual([]);
+  });
+
+  it("a row with an event and one without: acuse/reclamo dates from the renderer's fields", async () => {
+    const s = session(() => ({
+      respEstado: { codRespuesta: 0 },
+      data: [
+        {
+          detNroDoc: 1,
+          detRutDoc: 77777777,
+          detDvDoc: '7',
+          detFecRecepcion: '10/06/2026 09:00:00',
+          detFecAcuse: '12/06/2026 11:15:00',
+          detEventoReceptor: 'A',
+          detEventoReceptorLeyenda: 'Acuse de recibo de mercaderías',
+        },
+        {
+          detNroDoc: 2,
+          detRutDoc: 77777777,
+          detDvDoc: '7',
+          detFecRecepcion: '11/06/2026 08:30:00',
+          detFecAcuse: null,
+          detFecReclamado: null,
+          detEventoReceptor: null,
+          detEventoReceptorLeyenda: null,
+        },
+        {
+          detNroDoc: 3,
+          detRutDoc: 77777777,
+          detDvDoc: '7',
+          detFecReclamado: '13/06/2026 16:45:00',
+          detEventoReceptor: 'R',
+        },
+      ],
+    }));
+    const res = await fetchRcvDetalle(s, {
+      rut: RUT,
+      periodo: PERIODO,
+      side: 'COMPRA',
+      codigoTipoDoc: '33',
+    });
+    expect(res.docs.map((d) => [d.fechaAcuse, d.fechaReclamo, d.eventoReceptor])).toEqual([
+      ['2026-06-12 11:15:00', null, 'A'],
+      [null, null, null],
+      [null, '2026-06-13 16:45:00', 'R'],
+    ]);
+    expect(res.docs[1]?.fechaRecepcion).toBe('2026-06-11 08:30:00');
+  });
+
+  it('a section other than Registro with VENTA is refused before any request', async () => {
+    const s = session(() => EMPTY);
+    await expect(
+      fetchRcvResumen(s, { rut: RUT, periodo: PERIODO, side: 'VENTA', seccion: 'PENDIENTE' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(s.lastRequest).toBeNull();
   });
 });
