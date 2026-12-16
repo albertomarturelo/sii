@@ -23,7 +23,7 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added** `rcv summary` / `list` / `all` `--seccion registro|pendiente|no-incluir|reclamado`
+- **Added:** `rcv summary` / `list` / `all` `--seccion registro|pendiente|no-incluir|reclamado`
   (MCP `seccion`; core `seccion` on `rcvSummary` / `rcvList` / `rcvListAll`, `RCV_SECCIONES`):
   read the Registro de Compras' Pendientes, No incluir and Reclamados, not Registro alone.
   COMPRA only; the result carries `seccion`, and each document `fechaAcuse` / `fechaReclamo`

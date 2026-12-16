@@ -18,7 +18,7 @@ describe('sii rcv command (fake runtime, no SII)', () => {
   };
 
   // restore() backs withSession; it scripts the RCV facade's requestJson + TOKEN cookie.
-  function makeRcvRuntime(requestJson: () => unknown): Runtime {
+  function makeRcvRuntime(requestJson: (url: string, options?: unknown) => unknown): Runtime {
     return {
       clock: new testing.FixedClock(new Date('2026-06-27T12:00:00Z')),
       audit: new testing.RecordingAuditSink(),
@@ -122,13 +122,11 @@ describe('sii rcv command (fake runtime, no SII)', () => {
   });
   it('rcv summary --seccion no-incluir reads that section and names it (#337)', async () => {
     let estado: unknown;
-    const rt = makeRcvRuntime(((
-      _url: string,
-      options?: { body?: { data?: { estadoContab?: unknown } } },
-    ) => {
-      estado = options?.body?.data?.estadoContab;
+    const rt = makeRcvRuntime((_url, options) => {
+      estado = (options as { body?: { data?: { estadoContab?: unknown } } } | undefined)?.body?.data
+        ?.estadoContab;
       return RESUMEN_ENV;
-    }) as () => unknown);
+    });
     await seed(rt);
     const json = (await runJson(rt, 'rcv', 'summary', '2026-06', '--seccion', 'no-incluir')) as {
       seccion: string;

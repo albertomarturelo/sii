@@ -19,7 +19,7 @@ const sideOf = (venta?: boolean): RcvSide => (venta ? 'VENTA' : 'COMPRA');
 const rutOpt = (rut?: string): { rut?: string } => (rut ? { rut } : {});
 const seccionOpt = (seccion?: RcvSeccion): { seccion?: RcvSeccion } => (seccion ? { seccion } : {});
 const seccionSchema = z
-  .enum(RCV_SECCIONES as [RcvSeccion, ...RcvSeccion[]])
+  .enum(RCV_SECCIONES)
   .optional()
   .describe(
     'Sección del Registro de Compras: REGISTRO (por defecto), PENDIENTE (sin acuse aún), ' +
@@ -33,7 +33,8 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
       title: 'RCV resumen',
       description:
         'Resumen del Registro de Compras y Ventas por tipo de documento, para un período (YYYYMM/YYYY-MM). ' +
-        'COMPRAS por defecto; venta=true para VENTAS. Body-RUT: usa rut para una empresa representada.',
+        'COMPRAS por defecto; venta=true para VENTAS. En COMPRAS, seccion elige Registro (por defecto), ' +
+        'Pendientes, No incluir o Reclamados. Body-RUT: usa rut para una empresa representada.',
       inputSchema: {
         periodo: z.string(),
         venta: z.boolean().optional(),
@@ -65,7 +66,8 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
         'Detalle de documentos de un tipo (codigoTipoDoc, ej. "33") del RCV para un período. ' +
         'Es el REGISTRO del SII (todo lo emitido/recibido por cualquier software); para lo ' +
         'emitido vía el Portal MIPYME con su PDF, usa dte_emitidos. ' +
-        'COMPRAS por defecto; venta=true para VENTAS. Body-RUT: usa rut para una empresa representada.',
+        'COMPRAS por defecto; venta=true para VENTAS. En COMPRAS, seccion elige Registro (por defecto), ' +
+        'Pendientes, No incluir o Reclamados. Body-RUT: usa rut para una empresa representada.',
       inputSchema: {
         periodo: z.string(),
         codigoTipoDoc: z.string(),
@@ -98,7 +100,8 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
       description:
         'Detalle de TODOS los documentos de un período (YYYYMM/YYYY-MM) en una sola consulta: ' +
         'aplana el detalle de cada tipo que reporta el resumen, cada fila con su codigoTipoDoc. ' +
-        'COMPRAS por defecto; venta=true para VENTAS. Body-RUT: usa rut para una empresa representada. ' +
+        'COMPRAS por defecto; venta=true para VENTAS. En COMPRAS, seccion elige Registro (por defecto), ' +
+        'Pendientes, No incluir o Reclamados. Body-RUT: usa rut para una empresa representada. ' +
         'Si SII rechaza un tipo puntual, incomplete=true y rejectedTypes lista los códigos omitidos (el resto igual vuelve).',
       inputSchema: {
         periodo: z.string(),

@@ -29,13 +29,8 @@ export type RcvSide = 'COMPRA' | 'VENTA';
  *  `Constantes.ESTADO_CONTAB_*`, observed in `app.full.min.js` on 2026-12-16; SII accepted
  *  all four on `getResumen` COMPRA live the same day). Only COMPRA has sections: the SPA's
  *  `VentaCtrl` has none and always reads `REGISTRO`. */
-export type RcvSeccion = 'REGISTRO' | 'PENDIENTE' | 'NO_INCLUIR' | 'RECLAMADO';
-export const RCV_SECCIONES: readonly RcvSeccion[] = [
-  'REGISTRO',
-  'PENDIENTE',
-  'NO_INCLUIR',
-  'RECLAMADO',
-];
+export const RCV_SECCIONES = ['REGISTRO', 'PENDIENTE', 'NO_INCLUIR', 'RECLAMADO'] as const;
+export type RcvSeccion = (typeof RCV_SECCIONES)[number];
 
 const RESUMEN_URL = `${HOSTS.portalApi}/consdcvinternetui/services/data/facadeService/getResumen`;
 const RESUMEN_NAMESPACE =
