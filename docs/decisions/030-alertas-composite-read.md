@@ -57,8 +57,10 @@ The sources also differ in auth mode: F22 / F29 are session-keyed, peticiones is
 - **Alerta shape** (plain JSON, ADR-012), every field present, `null` when it does not apply:
   `{ id, tipo, origen, periodo, anio, folio, peticion, codigo, estado, mensaje, url, fecha }`,
   plus `vencimiento` on `f29_sin_declarar`. `estado` / `mensaje` / `url` are SII's own label,
-  text and ayuda link. `fecha` is `YYYY-MM-DD`: SII's date when it gave one, the passed due date
-  for `f29_sin_declarar`, else `null`.
+  text and ayuda link. Added later (#330): `materia`, after `peticion`, on `peticion_estado` only
+  (SII's materia glosa verbatim, `null` when SII sends none; `null` on every other alerta), read
+  in the same call and outside the id. `fecha` is `YYYY-MM-DD`: SII's date when it gave one, the
+  passed due date for `f29_sin_declarar`, else `null`.
 - **Stable ids, no stored state.** Built from what the alerta is, never from the run:
   `f22:<anio>:<folio>:<codigo>`, `f29:<periodo>:<guardada|rechazada|sin_declarar|otro_estado:<id>>
   [:<folio>]`, `peticion:<numero>:<fecha of the latest transition>`. A petición's id changes only

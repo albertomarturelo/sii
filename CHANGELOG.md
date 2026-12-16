@@ -23,6 +23,9 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Added:** `alertas` — a `peticion_estado` alerta carries the petición's `materia` (SII's
+  glosa, `null` when SII sends none; `null` on every other alerta), from the same read (#330).
+
 ## 0.27.0 — 2026-12-10 — El régimen
 
 A minor release: `whoami` names the régimen tributario the way SII states it (#319).

@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { HOSTS, testing, type Runtime } from '@albertomarturelo/sii-core';
-import { connect, datos, toolText } from '../test-helpers.js';
-
-// Synthetic //OK peticionesUsuario response (no SII, no PII) — see the CLI suite.
-const OK =
-  '//OK[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,9,8,0,0,0,1770724800000,6,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,7,0,0,0,0,1769947200000,6,0,0,0,0,0,0,0,5,2,4,0,0,0,0,0,0,0,0,900123,3,0,0,0,0,0,0,0,0,0,0,0,0,2,1,1,["[Lcl.sii.sdi.difsj.sispad.to.PeticionTo;/1","cl.sii.sdi.difsj.sispad.to.PeticionTo/1","java.lang.Integer/1","java.util.ArrayList/1","cl.sii.sdi.difsj.sispad.to.EstadoPeticionTo/1","java.sql.Timestamp/1","Petición Recepcionada por el SII","Falta adjuntar documento sintético.","Peticion en espera de Antecedentes","cl.sii.sdi.difsj.sispad.to.MateriaTo/1","Materia sintética de prueba"],0,5]';
+import { PETICIONES_OK, connect, datos, toolText } from '../test-helpers.js';
 
 describe('@albertomarturelo/sii-mcp peticiones tools (in-memory client, fake runtime, no SII)', () => {
   it('peticiones_list returns the curated petitions as JSON (read-only)', async () => {
@@ -17,7 +13,7 @@ describe('@albertomarturelo/sii-mcp peticiones tools (in-memory client, fake run
         restoreSession: {
           landingUrl: HOSTS.miSii,
           evaluate: datos,
-          requestText: (url) => (url.endsWith('/peticion') ? OK : ''),
+          requestText: (url) => (url.endsWith('/peticion') ? PETICIONES_OK : ''),
           cookies: { TOKEN: 't' },
         },
       }),

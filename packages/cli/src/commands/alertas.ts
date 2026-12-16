@@ -15,7 +15,7 @@ import { emit, out } from '../io.js';
 function sobre(a: Alerta): string {
   if (a.periodo) return `F29 ${a.periodo}`;
   if (a.anio) return `F22 ${a.anio}`;
-  if (a.peticion !== null) return `petición #${a.peticion}`;
+  if (a.peticion !== null) return `petición #${a.peticion}${a.materia ? ` (${a.materia})` : ''}`;
   if (a.contribucion) return `rol ${a.contribucion.rol} cuota ${a.contribucion.cuota}`;
   return a.origen;
 }
@@ -48,8 +48,8 @@ export function registerAlertas(program: Command, runtime: Runtime): void {
       'Session-keyed (tus propias alertas; para una empresa, inicia sesión como ella). Lo que ' +
         'el SII registra y no avisa: observaciones del F22 (últimos 3 años tributarios), F29 ' +
         'guardados sin enviar, rechazados o sin declarar (últimos 12 períodos, desde tu inicio de ' +
-        'actividades y según tu vencimiento: día 12 o 20) y el último ' +
-        'estado de tus peticiones administrativas, y las cuotas de contribuciones vencidas o que ' +
+        'actividades y según tu vencimiento: día 12 o 20) y el último estado de tus peticiones ' +
+        'administrativas (con su materia), y las cuotas de contribuciones vencidas o que ' +
         'vencen en 30 días. Para una cuenta solo de segunda categoría (honorarios), un mes sin ' +
         'F29 se avisa solo si sus boletas emitidas llevan retención del emisor (una consulta de ' +
         'boletas más por mes candidato). Solo lectura. Con todas las fuentes son ' +

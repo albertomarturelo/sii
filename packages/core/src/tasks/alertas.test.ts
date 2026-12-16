@@ -75,24 +75,26 @@ const F29_MIXED: F29Script = {
   '2026-05': [{ estadoDeclaracionId: 99, estado: 'Estado sintético', folio: null }],
 };
 
-const PETICIONES = encodeOk([
-  {
-    numero: 42,
-    materiaGlosa: 'Materia sintética',
-    estados: [
-      {
-        glosa: 'Peticion en espera de Antecedentes',
-        fechaMs: new Date('2026-10-02T12:00:00Z').getTime(),
-        nota: 'Falta un documento sintético.',
-      },
-    ],
-  },
-]);
+const peticionesBody = (materiaGlosa: string | null): string =>
+  encodeOk([
+    {
+      numero: 42,
+      materiaGlosa,
+      estados: [
+        {
+          glosa: 'Peticion en espera de Antecedentes',
+          fechaMs: new Date('2026-10-02T12:00:00Z').getTime(),
+          nota: 'Falta un documento sintético.',
+        },
+      ],
+    },
+  ]);
+const PETICIONES = peticionesBody('Materia sintética');
 
 interface Script {
   f29?: F29Script | 'empty';
   f22?: 'ok' | 'down';
-  peticiones?: 'ok' | 'rate_limited';
+  peticiones?: 'ok' | 'rate_limited' | 'sin_materia';
   now?: Date;
   dead?: boolean;
   /** Mi SII `DatosCntrNow.contribuyente` extras (the F29 window and regime); none ⇒ no bounds. */
@@ -174,7 +176,7 @@ function makeRuntime(s: Script = {}): { rt: Runtime; calls: string[] } {
           if (s.bug) throw new TypeError('bug sintético');
           if (s.peticiones === 'rate_limited')
             throw new RateLimitError('Demasiadas consultas (sintético).');
-          return PETICIONES;
+          return s.peticiones === 'sin_materia' ? peticionesBody(null) : PETICIONES;
         },
       },
     }),
@@ -231,6 +233,7 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
       anio: null,
       folio: null,
       peticion: null,
+      materia: null,
       codigo: null,
       estado: null,
       mensaje: null,
@@ -262,11 +265,35 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
     expect(pet).toMatchObject({
       tipo: 'peticion_estado',
       peticion: 42,
+      materia: 'Materia sintética',
       estado: 'Peticion en espera de Antecedentes',
       mensaje: 'Falta un documento sintético.',
       fecha: '2026-10-02',
     });
     expect(pet.id).toMatch(/^peticion:42:2026-10-02T/);
+  });
+
+  it("a petición's materia is SII's glosa, null when SII sends none; the id ignores it (#330)", async () => {
+    const con = makeRuntime();
+    await seed(con.rt);
+    const sin = makeRuntime({ peticiones: 'sin_materia' });
+    await seed(sin.rt);
+    const a = (await alertas(con.rt, { fuentes: 'peticiones' })).alertas;
+    const b = (await alertas(sin.rt, { fuentes: 'peticiones' })).alertas;
+    expect(a.map((x) => x.materia)).toEqual(['Materia sintética']);
+    expect(b.map((x) => x.materia)).toEqual([null]);
+    expect(b.map((x) => x.id)).toEqual(a.map((x) => x.id));
+    // No request added: the materia comes with the same read.
+    expect(con.calls).toEqual(['peticiones']);
+  });
+
+  it('every alerta outside peticiones has a null materia (#330)', async () => {
+    const { rt } = makeRuntime();
+    await seed(rt);
+    const res = await alertas(rt);
+    const otras = res.alertas.filter((a) => a.origen !== 'peticiones');
+    expect(otras.length).toBeGreaterThan(0);
+    expect(otras.every((a) => a.materia === null)).toBe(true);
   });
 
   it('ids are deterministic across runs', async () => {
@@ -778,6 +805,7 @@ describe('alertas — source bienes_raices (ADR-032; fakes, synthetic data, no S
       anio: null,
       folio: null,
       peticion: null,
+      materia: null,
       codigo: null,
       estado: 'VENCIDA',
       mensaje: null,
