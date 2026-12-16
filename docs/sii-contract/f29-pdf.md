@@ -150,7 +150,7 @@ filed códigos from `findDeclaracionesByFolio` instead, and the core still never
 (the PII rule above holds).
 
 - **A text layer exists**: one page, no U+FFFD, about 40 lines.
-- **A grid line pairs**: `<código> <glosa> <valor>`, the glosa often abbreviated (`Rem. Ant. …`),
+- **A grid line pairs**: `<código> <glosa> <valor>`, the glosa often abbreviated with periods, so it does not always match `f29-codigos.ts` word for word,
   and the totals ladder as `<glosa> <código> [<valor>] <signo>` (a zero total prints no value).
   Every value read this way equals the XML's.
 - **It omits códigos SII filed.** 77 (remanente) never appears in the text, nor several other

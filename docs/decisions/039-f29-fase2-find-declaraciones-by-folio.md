@@ -34,9 +34,10 @@ folio of every filed período in a two-year window, rejected folios included:
   permutation (`rfi.nocache.js` + one ~1.9 MB `.cache.html`) once per process, cached.
 - **Where the data is.** The answer is `FormularioInterno[]`. Its element's field 4 is a
   `DeclaracionCnEstados`: field 16 the `FormularioRfi` XML, field 22 the estado label (`Vigente`,
-  `Rechazada por pago inconcluso`, `Anulada por Rectificatoria`). `FormularioInterno` field 18 is
+  `Rechazada por pago inconcluso` observed; `Anulada por Rectificatoria` was seen only in a
+  `DatosDeclaracionAnulada`). `FormularioInterno` field 18 is
   the folio itself. The XML's `<Codigos tipo>`: `M` monto, `N` count (and 07, the folio), `D`
-  decimal (115, the PPM rate), `F` date (315, fecha de presentación, `DDMMYYYY`), `P` período (15),
+  decimal (115; not in `f29-codigos.ts`, likely a rate), `F` date (315, fecha de presentación, `DDMMYYYY`), `P` período (15),
   `C` identity text (01 razón social, 06 dirección, 08 comuna, 55 email; also 922), `R` the RUT
   (03). Códigos without `tipo` (87xx–99xx) are SII-internal: 9902 (= 9908) is the folio a
   modificatoria corrects, 9920 the declarant's IP.
