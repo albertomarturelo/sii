@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.28.0 — 2026-12-16
+
+### Added
+
+- **`f29_formulario`** (#333) takes `fuente: "presentada"` and `folio`: the filed F29, by folio.
+  `fuente: "propuesta"` with a `folio` is a `validation` error.
+- **`alertas`** (#330): a `peticion_estado` alerta carries `materia`.
+
 ## 0.27.0 — 2026-12-10
 
 ### Added

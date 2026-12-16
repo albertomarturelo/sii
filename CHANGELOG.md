@@ -23,14 +23,24 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `alertas` — a `peticion_estado` alerta carries the petición's `materia` (SII's
-  glosa, `null` when SII sends none; `null` on every other alerta), from the same read (#330).
+## 0.28.0 — 2026-12-16 — Lo presentado
 
-- **Added:** `sii f29 formulario <periodo> --presentada [--folio <folio>]` and `f29_formulario`'s
-  `fuente: "presentada"` / `folio`: the filed F29, read from SII by folio (ADR-039, #333). Its
-  códigos labeled and grouped like the propuesta's (the remanente included), SII's estado verbatim,
-  `fechaPresentacion`, `corrigeFolio`, `total` and the período's `folios`; never the declarant's
-  identity. Core: `f29Presentada`.
+A minor release: the F29 you filed, read back from SII, and the materia of a petición.
+
+**`f29 formulario --presentada` (#333, ADR-039).** Until now `f29 formulario` gave SII's propuesta
+only. With `--presentada` it reads the F29 as filed, from SII, by folio, over HTTP (no browser).
+- Same shape as the propuesta: the códigos labeled and grouped, the remanente (77) included, an
+  unknown código in `otros`.
+- Plus SII's `estado` verbatim, `fechaPresentacion`, `corrigeFolio` (the folio a rectificatoria
+  corrects), `total`, and `folios`: every folio of the período. `--folio` reads any of them,
+  rejected ones included; the default is the vigente.
+- It never reads the declarant's identity, RUT or IP, and never says whether it was paid.
+- MCP: `f29_formulario` with `fuente: "presentada"` / `folio`. Core: `f29Presentada`.
+
+**`alertas`: the petición's `materia` (#330).** A `peticion_estado` alerta carries SII's glosa of
+the petición's materia (`null` when SII sends none, and on every other alerta), from the same read.
+
+A MINOR: two Added lines. Nothing breaks.
 
 ## 0.27.0 — 2026-12-10 — El régimen
 

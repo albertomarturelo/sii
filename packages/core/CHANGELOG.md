@@ -4,6 +4,17 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.28.0 — 2026-12-16
+
+### Added
+
+- **`f29Presentada` (#333, ADR-039)**: the filed F29 of a período, read by folio over rfiInternet's
+  `findDeclaracionesByFolio` (`{ fuente: 'presentada', folio, estado, fechaPresentacion,
+  corrigeFolio, total, folios, grupos }`). New exported types `F29Presentada`,
+  `F29PresentadaArgs` and `FolioF29`.
+- **`Alerta.materia` (#330)**: the petición's materia on a `peticion_estado` alerta, `null`
+  otherwise.
+
 ## 0.27.0 — 2026-12-10
 
 ### Added

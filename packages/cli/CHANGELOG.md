@@ -9,6 +9,16 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.28.0 — 2026-12-16
+
+### Added
+
+- **`sii f29 formulario <periodo> --presentada [--folio <folio>]`** (#333): the filed F29, by folio,
+  labeled and grouped like the propuesta; `--human` prints folio, estado, fecha, the folio it
+  corrects, the groups and the total.
+- **`sii alertas`** (#330): a `peticion_estado` alerta carries `materia`; `--human` prints it next
+  to the petición number.
+
 ## 0.27.0 — 2026-12-10
 
 ### Added
