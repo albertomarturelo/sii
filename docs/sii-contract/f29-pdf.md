@@ -142,6 +142,27 @@ restore the cookie jar; the transfer itself is a cold HTTP GET (the ADR-020 post
 So SII's suggested filename is useless for archiving several months; the local filename must
 be composed by us from período + folio + artifact type.
 
+## The compacto's text layer (spike #331, observed 2026-12-16)
+
+Read with a PDF text extractor, outside the repo, on the compactos of every folio of an empresa's
+filed períodos (vigente, rejected and modificatoria folios). Kept for the record: ADR-039 reads the
+filed códigos from `findDeclaracionesByFolio` instead, and the core still never parses these PDFs
+(the PII rule above holds).
+
+- **A text layer exists**: one page, no U+FFFD, about 40 lines.
+- **A grid line pairs**: `<código> <glosa> <valor>`, the glosa often abbreviated with periods, so it does not always match `f29-codigos.ts` word for word,
+  and the totals ladder as `<glosa> <código> [<valor>] <signo>` (a zero total prints no value).
+  Every value read this way equals the XML's.
+- **It omits códigos SII filed.** 77 (remanente) never appears in the text, nor several other
+  montos the XML holds. A reading built on the text would silently miss them.
+- **The stamp is an image.** `RECIBIDA POR INTERNET` / `RECIBIDA Y PAGADA POR INTERNET` are not in
+  the text layer; the page carries four images.
+- **The payment band's values lose their columns.** « Tipo de Declaración » reads (`Primitiva`,
+  `Modificatoria`), and a `DD/MM/YYYY` that equals the fecha de presentación; but « Corrige a
+  Folio(s) », « Banco » and « Medio de Pago » come out in an order that no longer follows the
+  labels, and the glyph positions are too fragmented to rebuild it.
+- **A rejected folio's compacto** has no presentation date in its band.
+
 ## Still not verified
 
 - Only `form=029` was observed. `F3600` appears in the same Consulta Integral grid and may

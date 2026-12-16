@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted — 2026-06-29. Scopes the F29 read surface (#18). Builds on ADR-004
+Accepted — 2026-06-29. Fase 2 is settled by ADR-039 (2026-12-16): the filed form is read cold
+over HTTP by `findDeclaracionesByFolio`, no browser. Scopes the F29 read surface (#18). Builds on ADR-004
 (first-hand observation, no third-party), ADR-005 (session-keyed), ADR-006 (PII),
 ADR-012 (JSON default).
 

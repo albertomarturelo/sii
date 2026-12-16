@@ -17,7 +17,7 @@ Foundational decisions for the TypeScript rewrite. Lineage to the Python
 | 010 | [CLI console login — headless form-fill to a cookies-only session](010-cli-console-login.md) | Accepted | 2026-06-28 |
 | 011 | [Adopt zod for MCP tool input schemas (and wire-boundary validation)](011-zod-validation.md) | Accepted | 2026-06-28 |
 | 012 | [JSON is the default output; `@altumstack/sii-core` is the JSON contract](012-json-default-output.md) | Accepted (amended: error kinds, `network`, `aborted`) | 2026-06-29 |
-| 013 | [F29 read surface — phased; robust SDI-JSON now, GWT-RPC presented form deferred](013-f29-phased-read-gwt-rpc-deferred.md) | Accepted | 2026-06-29 |
+| 013 | [F29 read surface — phased; robust SDI-JSON now, GWT-RPC presented form deferred](013-f29-phased-read-gwt-rpc-deferred.md) | Accepted (Fase 2 settled by ADR-039) | 2026-06-29 |
 | 014 | [Unauthenticated `PortalDriver.requestPublic` seam for public login-free consultas](014-public-consulta-seam.md) | Accepted | 2026-06-29 |
 | 015 | [Publish `@altumstack/sii-core` as a private package on GitHub Packages](015-publish-core-github-packages.md) | Accepted | 2026-06-30 |
 | 016 | [Embeddable core — pure main barrel, `./node` composition subpath, optional Playwright peer](016-embeddable-core-node-subpath.md) | Accepted | 2026-07-02 |
@@ -43,3 +43,4 @@ Foundational decisions for the TypeScript rewrite. Lineage to the Python
 | 036 | [A catalog of simulated SII states that every facade, and every contributor PR, must ship](036-sii-scenario-catalog.md) | Accepted | 2026-11-12 |
 | 037 | [A model proposes issues — `proposed` in the repo, a redacted draft over the MCP](037-model-proposed-issues.md) | Accepted | 2026-11-20 |
 | 038 | [`profile` — the account's domicilio and actividades económicas, from Mi SII](038-profile-mi-sii-opc-112.md) | Accepted | 2026-12-10 |
+| 039 | [F29 Fase 2 — a filed F29's códigos from `findDeclaracionesByFolio`, cold over HTTP](039-f29-fase2-find-declaraciones-by-folio.md) | Accepted | 2026-12-16 |
