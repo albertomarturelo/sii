@@ -362,6 +362,11 @@ rule to `CONVENTIONS.md` (ADR-007).
   keys to print; for the rest print only the key and its shape (`str(7)`, `null`). Mask a value
   (letters → `a`, digits → `9`) before showing it, and show it only once the mask proves it holds
   no identity.
+- **A probe's error path is redacted like its output (#331).** A probe printed only booleans, but
+  an uncaught `JSON.parse` on a field that was XML threw a `SyntaxError` whose message quoted the
+  input, and the whole raw declaración (identity, RUT, montos, IP) landed in the session. Wrap
+  every parse or decode of a live value in `try`/`catch` and print the error's TYPE only, never
+  its message; run the probe's output through the same digit mask as its values.
 - **Which codes form a category is taken from SII's own renderer, and the citation names its
   lasting logic (#319).** No public SII catalog of `atrCodigo` exists, but Mi SII's
   `displayAttrCntrRiac` (`misii.min.js`) decides what it paints as « Régimen Tributario ». That

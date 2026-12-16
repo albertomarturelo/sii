@@ -292,7 +292,9 @@ These stay always on, because breaking them locks or misreads the account anywhe
   closes the issue on ANY `Closes #N` in the body, even mid-sentence ("Closes #230 after
   release"), so the issue would close before the version ships. Check
   `gh pr view <n> --json closingIssuesReferences` is empty; close the issue by hand once npm
-  serves the release.
+  serves the release. **Any closing keyword counts, in any sentence:** the 0.28.0 release PR said
+  `Refs #330` and, lower down, "close #330 by hand once npm serves it", and GitHub linked #330 for
+  closing (#336). Write "issue 330", or reword, wherever a `close`/`fix`/`resolve` would precede it.
 - **A squash merge's subject must carry the PR number.** Every commit on `main` ends with
   `(#N)` — that is how a commit is traced back to its review. GitHub appends it automatically
   only when it composes the subject itself; passing `gh pr merge --squash --subject "…"`
