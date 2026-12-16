@@ -23,11 +23,22 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `rcv summary` / `list` / `all` `--seccion registro|pendiente|no-incluir|reclamado`
-  (MCP `seccion`; core `seccion` on `rcvSummary` / `rcvList` / `rcvListAll`, `RCV_SECCIONES`):
-  read the Registro de Compras' Pendientes, No incluir and Reclamados, not Registro alone.
-  COMPRA only; the result carries `seccion`, and each document `fechaAcuse` / `fechaReclamo`
-  (#337).
+## 0.29.0 — 2026-12-16 — Lo pendiente
+
+A minor release: the Registro de Compras' other sections.
+
+**`rcv --seccion` (#337, PR #339).** `rcv` read only the Registro section of the Registro de
+Compras, so a factura still waiting for your acuse (Pendientes) was missing from it.
+- `--seccion registro|pendiente|no-incluir|reclamado` on `rcv summary`, `list` and `all`;
+  `registro` stays the default and its requests are unchanged.
+- COMPRAS only: VENTAS has no sections in SII, and `--venta` with a section is a `validation`
+  error, refused before contacting SII.
+- The result names the section read (`seccion`), and each document carries `fechaAcuse` /
+  `fechaReclamo`.
+- MCP: `rcv_summary` / `rcv_list` / `rcv_all` take `seccion`. Core: `seccion` on `rcvSummary` /
+  `rcvList` / `rcvListAll`, plus `RCV_SECCIONES` and the type `RcvSeccion`.
+
+A MINOR: one Added line. Nothing breaks.
 
 ## 0.28.0 — 2026-12-16 — Lo presentado
 
