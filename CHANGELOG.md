@@ -23,14 +23,14 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added** `sii f29 formulario <periodo> --presentada [--folio <folio>]` and `f29_formulario`'s
+- **Added:** `alertas` — a `peticion_estado` alerta carries the petición's `materia` (SII's
+  glosa, `null` when SII sends none; `null` on every other alerta), from the same read (#330).
+
+- **Added:** `sii f29 formulario <periodo> --presentada [--folio <folio>]` and `f29_formulario`'s
   `fuente: "presentada"` / `folio`: the filed F29, read from SII by folio (ADR-039, #333). Its
   códigos labeled and grouped like the propuesta's (the remanente included), SII's estado verbatim,
   `fechaPresentacion`, `corrigeFolio`, `total` and the período's `folios`; never the declarant's
   identity. Core: `f29Presentada`.
-
-- **Added:** `alertas` — a `peticion_estado` alerta carries the petición's `materia` (SII's
-  glosa, `null` when SII sends none; `null` on every other alerta), from the same read (#330).
 
 ## 0.27.0 — 2026-12-10 — El régimen
 

@@ -163,6 +163,7 @@ describe('leerF29Presentada', () => {
       respuesta({ xml: '<html>otra cosa</html>' }),
       respuesta({ xml: xml({ codigos: [cod('91', 'DOCE MIL', 'M')] }) }),
       respuesta({ xml: xml({ codigos: [cod('315', '2026-02-20', 'F')] }) }),
+      respuesta({ xml: xml().replace('<Monto>12345</Monto>', '<Monto>doce</Monto>') }),
     ];
     for (const c of casos) {
       const err = await leerF29Presentada(caller(() => c).call, FOLIO, PERIODO).catch((e) => e);

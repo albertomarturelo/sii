@@ -87,7 +87,7 @@ function nodeOf(v: Gwt7Value | undefined, cls: string, what: string): Gwt7Node {
 }
 
 const XML_FOLIO = /<Folio>(\d+)<\/Folio>/;
-const XML_MONTO = /<Monto>(-?\d+)<\/Monto>/;
+const XML_MONTO = /<Monto>([^<]*)<\/Monto>/;
 const XML_PERIODO = /<Periodo>(\d{4})-(\d{2})-/;
 const XML_CODIGOS = /<Codigos\b([^>]*)>([\s\S]*?)<\/Codigos>/g;
 const XML_TIPO = /\btipo="([A-Z])"/;
@@ -148,7 +148,7 @@ export function leerFormularioRfi(
     folio,
     fechaPresentacion,
     corrigeFolio,
-    total: m === null ? null : Number(m[1]),
+    total: m === null ? null : cifra(m[1]!, 'el total'),
     codigos,
   };
 }

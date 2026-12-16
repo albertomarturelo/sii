@@ -265,6 +265,13 @@ describe('@albertomarturelo/sii-mcp f29 submit tools (in-memory client, fake run
     expect(isError(malo)).toBe(true);
     expect(JSON.parse(toolText(malo))).toMatchObject({ type: 'validation' });
 
+    const contradictorio = await client.callTool({
+      name: 'f29_formulario',
+      arguments: { periodo: '2026-01', fuente: 'propuesta', folio: 9000000002 },
+    });
+    expect(isError(contradictorio)).toBe(true);
+    expect(JSON.parse(toolText(contradictorio))).toMatchObject({ type: 'validation' });
+
     const { tools } = await client.listTools();
     const desc = tools.find((t) => t.name === 'f29_formulario')!.description!;
     expect(desc).toContain('presentada');

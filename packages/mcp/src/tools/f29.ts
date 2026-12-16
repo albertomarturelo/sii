@@ -14,6 +14,7 @@ import {
   f29Submit,
   f29SubmitPreview,
   F29_PDF_TIPO_ARGS,
+  ValidationError,
   type Runtime,
 } from '@albertomarturelo/sii-core';
 // The default destination lives in the `./node` subpath (the pure core cannot know $HOME —
@@ -44,15 +45,20 @@ export function registerF29Tools(server: McpServer, runtime: Runtime): void {
       annotations: { readOnlyHint: true },
     },
     ({ periodo, fuente, folio }) =>
-      toolText(async () =>
-        JSON.stringify(
+      toolText(async () => {
+        if (fuente === 'propuesta' && folio !== undefined) {
+          throw new ValidationError(
+            '`folio` es de un formulario presentado: usa fuente "presentada".',
+          );
+        }
+        return JSON.stringify(
           fuente === 'presentada' || folio !== undefined
             ? await f29Presentada(runtime, { periodo, folio })
             : await f29Formulario(runtime, { periodo }),
           null,
           2,
-        ),
-      ),
+        );
+      }),
   );
 
   server.registerTool(
