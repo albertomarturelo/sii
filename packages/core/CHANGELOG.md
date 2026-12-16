@@ -4,6 +4,16 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.29.0 — 2026-12-16
+
+### Added
+
+- **`seccion` on `rcvSummary` / `rcvList` / `rcvListAll` (#337)**: the Registro de Compras' section
+  (`'REGISTRO' | 'PENDIENTE' | 'NO_INCLUIR' | 'RECLAMADO'`, `REGISTRO` by default, its bodies
+  unchanged). COMPRA only: another section with VENTA throws `ValidationError` before any session.
+  `RcvResumen`, `RcvDetalle` and `RcvDetalleAll` carry `seccion`; `RcvDetalleDoc` gains
+  `fechaAcuse` / `fechaReclamo`. New exports `RCV_SECCIONES` and the type `RcvSeccion`.
+
 ## 0.28.0 — 2026-12-16
 
 ### Added

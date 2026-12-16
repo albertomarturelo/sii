@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.29.0 — 2026-12-16
+
+### Added
+
+- **`sii rcv summary` / `list` / `all --seccion <s>`** (#337): `registro` (default), `pendiente`,
+  `no-incluir` or `reclamado`, COMPRAS only (`--venta` with a section is a `validation` error).
+  The JSON carries `seccion`; `--human` names it in the header when it is not Registro.
+
 ## 0.28.0 — 2026-12-16
 
 ### Added

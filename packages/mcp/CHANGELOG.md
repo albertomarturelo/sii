@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.29.0 — 2026-12-16
+
+### Added
+
+- **`rcv_summary` / `rcv_list` / `rcv_all`** (#337) take `seccion` (`REGISTRO`, `PENDIENTE`,
+  `NO_INCLUIR`, `RECLAMADO`): the Registro de Compras' section. With `venta: true`, a section
+  other than `REGISTRO` is a `validation` error.
+
 ## 0.28.0 — 2026-12-16
 
 ### Added
