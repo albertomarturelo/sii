@@ -7,6 +7,8 @@ import {
   rcvList,
   rcvListAll,
   rcvSummary,
+  RCV_SECCIONES,
+  type RcvSeccion,
   type RcvSide,
   type Runtime,
 } from '@albertomarturelo/sii-core';
@@ -15,6 +17,14 @@ import { toolText } from '../tool-helpers.js';
 const sideOf = (venta?: boolean): RcvSide => (venta ? 'VENTA' : 'COMPRA');
 // exactOptionalPropertyTypes: only carry `rut` when the override was passed.
 const rutOpt = (rut?: string): { rut?: string } => (rut ? { rut } : {});
+const seccionOpt = (seccion?: RcvSeccion): { seccion?: RcvSeccion } => (seccion ? { seccion } : {});
+const seccionSchema = z
+  .enum(RCV_SECCIONES as [RcvSeccion, ...RcvSeccion[]])
+  .optional()
+  .describe(
+    'Sección del Registro de Compras: REGISTRO (por defecto), PENDIENTE (sin acuse aún), ' +
+      'NO_INCLUIR o RECLAMADO. Solo COMPRAS; con venta=true se rechaza.',
+  );
 
 export function registerRcvTools(server: McpServer, runtime: Runtime): void {
   server.registerTool(
@@ -27,14 +37,20 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
       inputSchema: {
         periodo: z.string(),
         venta: z.boolean().optional(),
+        seccion: seccionSchema,
         rut: z.string().optional(),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ periodo, venta, rut }) =>
+    ({ periodo, venta, seccion, rut }) =>
       toolText(async () =>
         JSON.stringify(
-          await rcvSummary(runtime, { periodo, side: sideOf(venta), ...rutOpt(rut) }),
+          await rcvSummary(runtime, {
+            periodo,
+            side: sideOf(venta),
+            ...seccionOpt(seccion),
+            ...rutOpt(rut),
+          }),
           null,
           2,
         ),
@@ -54,14 +70,21 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
         periodo: z.string(),
         codigoTipoDoc: z.string(),
         venta: z.boolean().optional(),
+        seccion: seccionSchema,
         rut: z.string().optional(),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ periodo, codigoTipoDoc, venta, rut }) =>
+    ({ periodo, codigoTipoDoc, venta, seccion, rut }) =>
       toolText(async () =>
         JSON.stringify(
-          await rcvList(runtime, { periodo, side: sideOf(venta), codigoTipoDoc, ...rutOpt(rut) }),
+          await rcvList(runtime, {
+            periodo,
+            side: sideOf(venta),
+            codigoTipoDoc,
+            ...seccionOpt(seccion),
+            ...rutOpt(rut),
+          }),
           null,
           2,
         ),
@@ -80,14 +103,20 @@ export function registerRcvTools(server: McpServer, runtime: Runtime): void {
       inputSchema: {
         periodo: z.string(),
         venta: z.boolean().optional(),
+        seccion: seccionSchema,
         rut: z.string().optional(),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ periodo, venta, rut }) =>
+    ({ periodo, venta, seccion, rut }) =>
       toolText(async () =>
         JSON.stringify(
-          await rcvListAll(runtime, { periodo, side: sideOf(venta), ...rutOpt(rut) }),
+          await rcvListAll(runtime, {
+            periodo,
+            side: sideOf(venta),
+            ...seccionOpt(seccion),
+            ...rutOpt(rut),
+          }),
           null,
           2,
         ),

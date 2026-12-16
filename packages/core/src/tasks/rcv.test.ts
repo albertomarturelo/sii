@@ -6,7 +6,7 @@ import {
   RecordingAuditSink,
 } from '../adapters/fake/index.js';
 import type { JsonRequest, Runtime } from '../seams/index.js';
-import { NotAuthenticatedError } from '../errors/index.js';
+import { NotAuthenticatedError, ValidationError } from '../errors/index.js';
 import { initOperateState, setOperatingRut } from '../identity/index.js';
 import { writeSession } from '../auth/index.js';
 import { rcvSummary, rcvList, rcvListAll } from './rcv.js';
@@ -261,5 +261,57 @@ describe('rcvListAll (fakes, no SII)', () => {
       NotAuthenticatedError,
     );
     expect(entries(rt).at(-1)).toMatchObject({ action: 'rcv_detalle_all', result: 'failed' });
+  });
+});
+
+describe('rcv tasks — Registro de Compras sections (#337)', () => {
+  it('rcvSummary defaults to REGISTRO and says so in the result and the receipt', async () => {
+    const rt = makeRuntime(() => RESUMEN_ENV);
+    await seed(rt);
+    const res = await rcvSummary(rt, { periodo: '2026-06', side: 'COMPRA' });
+    expect(res.seccion).toBe('REGISTRO');
+    expect(entries(rt).at(-1)).toMatchObject({ action: 'rcv_resumen', seccion: 'REGISTRO' });
+  });
+
+  it('rcvList reads the chosen section', async () => {
+    const bodies: unknown[] = [];
+    const rt = makeRuntime((_url, options) => {
+      bodies.push((options?.body as { data: unknown }).data);
+      return DETALLE_ENV;
+    });
+    await seed(rt);
+    const res = await rcvList(rt, {
+      periodo: '2026-06',
+      side: 'COMPRA',
+      codigoTipoDoc: '33',
+      seccion: 'NO_INCLUIR',
+    });
+    expect(res.seccion).toBe('NO_INCLUIR');
+    expect(bodies[0]).toMatchObject({ estadoContab: 'NO_INCLUIR' });
+  });
+
+  it('rcvListAll sends the section on the resumen and on every detalle', async () => {
+    const estados: unknown[] = [];
+    const rt = makeRuntime((url, options) => {
+      estados.push((options?.body as { data: { estadoContab: unknown } }).data.estadoContab);
+      return url.includes('getResumen') ? RESUMEN_ENV : DETALLE_ENV;
+    });
+    await seed(rt);
+    const res = await rcvListAll(rt, { periodo: '2026-06', side: 'COMPRA', seccion: 'PENDIENTE' });
+    expect(res.seccion).toBe('PENDIENTE');
+    expect(estados).toEqual(['PENDIENTE', 'PENDIENTE']);
+  });
+
+  it('a section with VENTA is refused before any session (no restore, no request)', async () => {
+    let calls = 0;
+    const rt = makeRuntime(() => {
+      calls += 1;
+      return RESUMEN_ENV;
+    });
+    // No seed: reaching withSession would raise NotAuthenticated instead.
+    await expect(
+      rcvSummary(rt, { periodo: '2026-06', side: 'VENTA', seccion: 'RECLAMADO' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(calls).toBe(0);
   });
 });

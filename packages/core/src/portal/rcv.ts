@@ -18,12 +18,24 @@
 // carrying the full row for tax-special fields (ADR-004 curated+raw).
 import { z } from 'zod';
 import { HOSTS } from '../config/index.js';
-import { NetworkError, NotAuthenticatedError, RcvError } from '../errors/index.js';
+import { NetworkError, NotAuthenticatedError, RcvError, ValidationError } from '../errors/index.js';
 import { Rut } from '../rut/index.js';
 import type { Periodo } from '../periodo/index.js';
 import type { JsonRequest, PortalSession } from '../seams/index.js';
 
 export type RcvSide = 'COMPRA' | 'VENTA';
+
+/** The Registro de Compras' four sections, the SPA's `estadoContab` values (bundle
+ *  `Constantes.ESTADO_CONTAB_*`, observed in `app.full.min.js` on 2026-12-16; SII accepted
+ *  all four on `getResumen` COMPRA live the same day). Only COMPRA has sections: the SPA's
+ *  `VentaCtrl` has none and always reads `REGISTRO`. */
+export type RcvSeccion = 'REGISTRO' | 'PENDIENTE' | 'NO_INCLUIR' | 'RECLAMADO';
+export const RCV_SECCIONES: readonly RcvSeccion[] = [
+  'REGISTRO',
+  'PENDIENTE',
+  'NO_INCLUIR',
+  'RECLAMADO',
+];
 
 const RESUMEN_URL = `${HOSTS.portalApi}/consdcvinternetui/services/data/facadeService/getResumen`;
 const RESUMEN_NAMESPACE =
@@ -70,6 +82,8 @@ export interface RcvResumen {
   readonly rut: string;
   readonly periodo: string; // YYYY-MM
   readonly side: RcvSide;
+  /** The section read (`REGISTRO` unless the caller chose another; COMPRA only). */
+  readonly seccion: RcvSeccion;
   readonly rows: readonly RcvResumenRow[];
   /** Envelope-level `totDocRes` (total document count), or null. */
   readonly totalDocumentos: number | null;
@@ -83,6 +97,12 @@ export interface RcvDetalleDoc {
   readonly razonSocial: string | null;
   readonly fechaEmision: string | null; // ISO YYYY-MM-DD
   readonly fechaRecepcion: string | null; // ISO YYYY-MM-DD HH:MM:SS
+  /** `detFecAcuse`: the SPA paints it in Registro and No incluir (and VENTA). Taken from
+   *  SII's renderer (bundle 2026-12-16), not yet observed filled. */
+  readonly fechaAcuse: string | null;
+  /** `detFecReclamado`: the SPA paints it in Reclamados (and VENTA). From SII's renderer,
+   *  not yet observed filled. */
+  readonly fechaReclamo: string | null;
   readonly montoExento: number | null;
   readonly montoNeto: number | null;
   readonly montoIva: number | null;
@@ -96,6 +116,7 @@ export interface RcvDetalle {
   readonly rut: string;
   readonly periodo: string; // YYYY-MM
   readonly side: RcvSide;
+  readonly seccion: RcvSeccion;
   readonly codigoTipoDoc: string;
   readonly docs: readonly RcvDetalleDoc[];
 }
@@ -142,6 +163,10 @@ const DETALLE_ALIASES = {
   razonSocial: ['detRznSoc', 'rznSoc', 'razonSocial'],
   fechaEmision: ['detFchDoc', 'fchDoc', 'fechaEmision'],
   fechaRecepcion: ['detFecRecepcion', 'fecRecepcion', 'fechaRecepcion'],
+  // The detalle table's template (bundle `app.full.min.js`, 2026-12-16): `row.detFecAcuse`
+  // under « Fecha Acuse Recibo », `row.detFecReclamado` under « Fecha Reclamo ».
+  fechaAcuse: ['detFecAcuse'],
+  fechaReclamo: ['detFecReclamado'],
   montoExento: ['detMntExe', 'mntExe', 'montoExento'],
   montoNeto: ['detMntNeto', 'mntNeto', 'montoNeto'],
   montoIva: ['detMntIVA', 'mntIVA', 'montoIVA'],
@@ -250,21 +275,38 @@ async function postSdi(
   }
 }
 
-/** getResumen: per-DTE-type aggregates for one (RUT, period, side). `session` must be
- *  an already-logged-in PortalSession (acquired via `withSession`). */
+/** A section other than `REGISTRO` exists for COMPRA only. Checked before any request:
+ *  SII's own client never sends one with VENTA, so its answer would be unobserved. */
+export function assertRcvSeccion(side: RcvSide, seccion: RcvSeccion): void {
+  if (side === 'VENTA' && seccion !== 'REGISTRO') {
+    throw new ValidationError(
+      `La sección ${seccion} existe solo en el Registro de Compras; VENTAS no tiene secciones.`,
+    );
+  }
+}
+
+/** getResumen: per-DTE-type aggregates for one (RUT, period, side, section). `session`
+ *  must be an already-logged-in PortalSession (acquired via `withSession`). */
 export async function fetchRcvResumen(
   session: PortalSession,
-  params: { rut: Rut; periodo: Periodo; side: RcvSide },
+  params: { rut: Rut; periodo: Periodo; side: RcvSide; seccion?: RcvSeccion },
 ): Promise<RcvResumen> {
   const { rut, periodo, side } = params;
-  const raw = await postSdi(session, RESUMEN_URL, RESUMEN_NAMESPACE, {
+  const seccion = params.seccion ?? 'REGISTRO';
+  assertRcvSeccion(side, seccion);
+  // The SPA builds Registro's resumen with `getDataReg` (adds `busquedaInicial`) and the
+  // other three sections' with `getData` (no `busquedaInicial`): `CompraRegCtrl` vs
+  // `CompraPenCtrl` / `CompraNoInCtrl` / `CompraRecCtrl`, bundle 2026-12-16. Registro's
+  // body stays byte for byte what it was.
+  const data: Record<string, unknown> = {
     rutEmisor: String(rut.body),
     dvEmisor: rut.dv,
     ptributario: periodo.canonical,
-    estadoContab: 'REGISTRO',
+    estadoContab: seccion,
     operacion: side,
-    busquedaInicial: true,
-  });
+  };
+  if (seccion === 'REGISTRO') data.busquedaInicial = true;
+  const raw = await postSdi(session, RESUMEN_URL, RESUMEN_NAMESPACE, data);
   const env = parseEnvelope(raw);
   const rows: RcvResumenRow[] = rowsOf(env).map((r) => ({
     codigoTipoDoc: asStr(aliasGet(r, RESUMEN_ALIASES.codigoTipoDoc)),
@@ -279,23 +321,36 @@ export async function fetchRcvResumen(
     rut: rut.canonical,
     periodo: periodo.formatted,
     side,
+    seccion,
     rows,
     totalDocumentos: asInt(env.totDocRes),
   };
 }
 
-/** getDetalle{Compra,Venta}: individual DTE rows for one (RUT, period, side, DTE type).
- *  `codigoTipoDoc` comes from a prior `fetchRcvResumen` for the same period. */
+/** getDetalle{Compra,Venta}: individual DTE rows for one (RUT, period, side, section,
+ *  DTE type). `codigoTipoDoc` comes from a prior `fetchRcvResumen` for the same period
+ *  and section. */
 export async function fetchRcvDetalle(
   session: PortalSession,
-  params: { rut: Rut; periodo: Periodo; side: RcvSide; codigoTipoDoc: string },
+  params: {
+    rut: Rut;
+    periodo: Periodo;
+    side: RcvSide;
+    codigoTipoDoc: string;
+    seccion?: RcvSeccion;
+  },
 ): Promise<RcvDetalle> {
   const { rut, periodo, side, codigoTipoDoc } = params;
+  const seccion = params.seccion ?? 'REGISTRO';
+  assertRcvSeccion(side, seccion);
+  // `DetalleCtrl` sends the active section's `estadoContab` on `getDetalleCompra`
+  // (bundle 2026-12-16). (Its VENTA call sends `operacion` and `estadoContab` as "";
+  // ours keeps `VENTA`/`REGISTRO`, live-validated 2026-06-28, and is left as it is.)
   const raw = await postSdi(session, DETALLE_URL[side], DETALLE_NAMESPACE[side], {
     rutEmisor: String(rut.body),
     dvEmisor: rut.dv,
     ptributario: periodo.canonical,
-    estadoContab: 'REGISTRO',
+    estadoContab: seccion,
     operacion: side,
     codTipoDoc: codigoTipoDoc,
     accionRecaptcha: RECAPTCHA_ACTION[side],
@@ -311,6 +366,8 @@ export async function fetchRcvDetalle(
     razonSocial: asStr(aliasGet(r, DETALLE_ALIASES.razonSocial)),
     fechaEmision: normalizeDmy(aliasGet(r, DETALLE_ALIASES.fechaEmision)),
     fechaRecepcion: normalizeDmy(aliasGet(r, DETALLE_ALIASES.fechaRecepcion)),
+    fechaAcuse: normalizeDmy(aliasGet(r, DETALLE_ALIASES.fechaAcuse)),
+    fechaReclamo: normalizeDmy(aliasGet(r, DETALLE_ALIASES.fechaReclamo)),
     montoExento: asInt(aliasGet(r, DETALLE_ALIASES.montoExento)),
     montoNeto: asInt(aliasGet(r, DETALLE_ALIASES.montoNeto)),
     montoIva: asInt(aliasGet(r, DETALLE_ALIASES.montoIva)),
@@ -319,5 +376,5 @@ export async function fetchRcvDetalle(
     eventoReceptorLeyenda: asStr(aliasGet(r, DETALLE_ALIASES.eventoReceptorLeyenda)),
     raw: r,
   }));
-  return { rut: rut.canonical, periodo: periodo.formatted, side, codigoTipoDoc, docs };
+  return { rut: rut.canonical, periodo: periodo.formatted, side, seccion, codigoTipoDoc, docs };
 }

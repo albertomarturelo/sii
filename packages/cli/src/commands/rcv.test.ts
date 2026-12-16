@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { HOSTS, NotAuthenticatedError, testing, type Runtime } from '@albertomarturelo/sii-core';
+import {
+  HOSTS,
+  NotAuthenticatedError,
+  ValidationError,
+  testing,
+  type Runtime,
+} from '@albertomarturelo/sii-core';
 import { datos, run, runJson, seed } from '../test-helpers.js';
 
 describe('sii rcv command (fake runtime, no SII)', () => {
@@ -113,5 +119,34 @@ describe('sii rcv command (fake runtime, no SII)', () => {
     expect(json.incomplete).toBe(true);
     expect(json.rejectedTypes).toEqual(['34']);
     expect(json.docs).toHaveLength(1);
+  });
+  it('rcv summary --seccion no-incluir reads that section and names it (#337)', async () => {
+    let estado: unknown;
+    const rt = makeRcvRuntime(((
+      _url: string,
+      options?: { body?: { data?: { estadoContab?: unknown } } },
+    ) => {
+      estado = options?.body?.data?.estadoContab;
+      return RESUMEN_ENV;
+    }) as () => unknown);
+    await seed(rt);
+    const json = (await runJson(rt, 'rcv', 'summary', '2026-06', '--seccion', 'no-incluir')) as {
+      seccion: string;
+    };
+    expect(json.seccion).toBe('NO_INCLUIR');
+    expect(estado).toBe('NO_INCLUIR');
+    const out = await run(rt, 'rcv', 'summary', '2026-06', '--seccion', 'pendiente');
+    expect(out).toContain('RCV COMPRA 2026-06 PENDIENTE');
+  });
+
+  it('rcv summary refuses an unknown section, and a section with --venta (#337)', async () => {
+    const rt = makeRcvRuntime(() => RESUMEN_ENV);
+    await seed(rt);
+    await expect(
+      run(rt, 'rcv', 'summary', '2026-06', '--seccion', 'pendientes'),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      run(rt, 'rcv', 'summary', '2026-06', '--venta', '--seccion', 'reclamado'),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });

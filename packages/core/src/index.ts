@@ -27,7 +27,7 @@ export { operate, operateSelf, operatingStatus, listOperable } from './tasks/ope
 export type { OperateResult, OperableList } from './tasks/operate.js';
 export { describeOperating, formatOperableEntry } from './identity/index.js';
 export type { OperatingContext, OperableEntry } from './identity/index.js';
-export { rcvSummary, rcvList, rcvListAll } from './tasks/rcv.js';
+export { rcvSummary, rcvList, rcvListAll, RCV_SECCIONES } from './tasks/rcv.js';
 export type {
   RcvResumen,
   RcvResumenRow,
@@ -35,6 +35,7 @@ export type {
   RcvDetalleDoc,
   RcvDetalleAll,
   RcvDetalleAllDoc,
+  RcvSeccion,
   RcvSide,
 } from './tasks/rcv.js';
 export {
