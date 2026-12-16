@@ -58,7 +58,7 @@ The sources also differ in auth mode: F22 / F29 are session-keyed, peticiones is
   `{ id, tipo, origen, periodo, anio, folio, peticion, codigo, estado, mensaje, url, fecha }`,
   plus `vencimiento` on `f29_sin_declarar`. `estado` / `mensaje` / `url` are SII's own label,
   text and ayuda link. `fecha` is `YYYY-MM-DD`: SII's date when it gave one, the passed due date
-  for `f29_sin_declarar`, else `null`.
+  for `f29_sin_declarar`, else `null`. (`materia` joined later: see the #330 amendment.)
 - **Stable ids, no stored state.** Built from what the alerta is, never from the run:
   `f22:<anio>:<folio>:<codigo>`, `f29:<periodo>:<guardada|rechazada|sin_declarar|otro_estado:<id>>
   [:<folio>]`, `peticion:<numero>:<fecha of the latest transition>`. A petición's id changes only
@@ -145,6 +145,19 @@ año, plus one `getIpLocal`). It reads month by month every window month the int
 as filed: no entry, or an estado other than the two seen to match « Vigente ». A declaración with an observación other than `SINOBS` gives `f29_observada`. If the integral
 breaks, the source falls back to the 12 per-month reads and says so (`fuentes[].via`). Rules, ids
 and the transport: ADR-035.
+
+## Amendment (2026-12-16, #330): `peticion_estado` carries the petición's `materia`
+
+An alerta named the petición's number and state, not what it is about, so a consumer read
+`peticiones list` a second time to say which trámite it was.
+
+- **Shape:** `materia`, after `peticion`, on every alerta. On `peticion_estado` it is SII's materia
+  glosa verbatim (`MateriaTo`, as the peticiones facade curates it), `null` when SII sends none;
+  on every other alerta it is `null`.
+- **Same read:** it comes from the peticiones call already made; no request is added.
+- **Outside the id:** a petición still resurfaces only when its state moves.
+- **PII:** the glosa is on the peticiones allowlist (`sii-contract/peticiones.md` § PII) and
+  `peticiones list` already shows it. It goes out like `mensaje`; the receipt keeps counts only.
 
 ## Alternatives Considered
 

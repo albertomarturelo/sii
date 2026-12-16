@@ -114,6 +114,14 @@ And an `en espera de Antecedentes` state carries a **respuesta/observación free
 missing", e.g. a note naming a document + an empresa) — valuable to the user but may embed a
 RUT/nombre; surface it only after the same sanitization, or omit it in a first cut.
 
+**`alertas` carries the same `materia` (#330).** A `peticion_estado` alerta copies the curated
+`materia` from this read: no request added, no new field taken from the graph. It is checked
+against the rules above: the materia glosa is on the allowlist and `peticiones list` already shows
+it; the functionary suffix the facade strips was observed in the estado glosa, a different field.
+So it goes out as SII writes it, like the alerta's `mensaje` (both may name a third party, which
+the MCP description declares as SII's text about the taxpayer), and stays out of the audit receipt
+(counts only) and out of the alerta's id.
+
 ## Decoder — schema-driven, derived from the compiled permutation (ADR-020)
 
 Decoded in-house by `portal/gwt.ts` (no third-party GWT library — ADR-004). The reader

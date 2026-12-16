@@ -53,6 +53,9 @@ export interface Alerta {
   readonly anio: string | null; // F22, año tributario YYYY
   readonly folio: string | null; // the declaración's folio (F22 / F29)
   readonly peticion: number | null; // número de la petición
+  /** `peticion_estado` only: what the petición is about, SII's materia glosa verbatim (#330).
+   *  Not in the id: a petición resurfaces when it moves, not when its wording changes. */
+  readonly materia: string | null;
   readonly codigo: string | null; // F22 observación código (B102, G37…)
   readonly estado: string | null; // SII's estado label, verbatim
   readonly mensaje: string | null; // SII's own text (glosa, nota), verbatim
@@ -207,6 +210,7 @@ const base = (origen: FuenteAlertas) => ({
   anio: null,
   folio: null,
   peticion: null,
+  materia: null,
   codigo: null,
   estado: null,
   mensaje: null,
@@ -377,6 +381,9 @@ async function leerPeticiones(
       id: `peticion:${p.numero}:${ultimo?.fecha ?? p.estadoActual}`,
       tipo: 'peticion_estado',
       peticion: p.numero,
+      // The same allowlisted glosa `peticiones list` shows (sii-contract/peticiones.md § PII),
+      // already in this read: no request added.
+      materia: p.materia,
       estado: p.estadoActual,
       mensaje: ultimo?.mensaje ?? null,
       fecha: ultimo?.fecha ? ultimo.fecha.slice(0, 10) : null,

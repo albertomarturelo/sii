@@ -1,12 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { HOSTS, NotAuthenticatedError, testing, type Runtime } from '@albertomarturelo/sii-core';
-import { datos, run, runJson, seed } from '../test-helpers.js';
-
-// A synthetic //OK peticionesUsuario response (no SII, no PII), built by the core GWT
-// encoder: petition #900123, materia + two estados (one "en espera de Antecedentes" with
-// a note). Kept as a literal here because the encoder is core-test-internal.
-const OK =
-  '//OK[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,9,8,0,0,0,1770724800000,6,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,7,0,0,0,0,1769947200000,6,0,0,0,0,0,0,0,5,2,4,0,0,0,0,0,0,0,0,900123,3,0,0,0,0,0,0,0,0,0,0,0,0,2,1,1,["[Lcl.sii.sdi.difsj.sispad.to.PeticionTo;/1","cl.sii.sdi.difsj.sispad.to.PeticionTo/1","java.lang.Integer/1","java.util.ArrayList/1","cl.sii.sdi.difsj.sispad.to.EstadoPeticionTo/1","java.sql.Timestamp/1","Petición Recepcionada por el SII","Falta adjuntar documento sintético.","Peticion en espera de Antecedentes","cl.sii.sdi.difsj.sispad.to.MateriaTo/1","Materia sintética de prueba"],0,5]';
+import { PETICIONES_OK, datos, run, runJson, seed } from '../test-helpers.js';
 
 describe('sii peticiones command (fake runtime, no SII)', () => {
   // restore() backs withSession; it scripts the GWT-RPC facade's requestText.
@@ -26,7 +20,8 @@ describe('sii peticiones command (fake runtime, no SII)', () => {
       }),
     };
   }
-  const okRuntime = (): Runtime => makeRuntime((url) => (url.endsWith('/peticion') ? OK : ''));
+  const okRuntime = (): Runtime =>
+    makeRuntime((url) => (url.endsWith('/peticion') ? PETICIONES_OK : ''));
 
   it('peticiones list (--human) prints numbers, estados and the SII note', async () => {
     const rt = okRuntime();

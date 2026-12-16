@@ -8,7 +8,7 @@ import {
   type Runtime,
 } from '@albertomarturelo/sii-core';
 import { buildProgram } from '../program.js';
-import { datos, run, runJson, seed } from '../test-helpers.js';
+import { PETICIONES_OK, datos, run, runJson, seed } from '../test-helpers.js';
 
 // Synthetic F29 estado rows (no SII, no PII): 2026-09 has nothing filed, 2026-08 a borrador
 // never sent; every other período is Vigente.
@@ -22,6 +22,8 @@ function makeRuntime(): Runtime {
         landingUrl: HOSTS.miSii,
         datos,
         cookies: { TOKEN: 't' },
+        // Peticiones (GWT-RPC over requestText); Mi SII falls through to `datos`.
+        requestText: (url: string) => (url.endsWith('/peticion') ? PETICIONES_OK : undefined),
         requestJson: (url: string, options?: JsonRequest) => {
           if (!url.includes('getDeclaracionConEstados')) return { metaData: {}, data: null };
           const d = (options?.body as { data: { mes: string; anno: string } }).data;
@@ -70,6 +72,24 @@ describe('sii alertas command (fake runtime, no SII)', () => {
     expect(out).toContain('Alertas — 11.111.111-1');
     expect(out).toContain('2026-09-05  F29 2026-08  Guardada');
     expect(out).toContain('con pago venció el 2026-10-20, sin pago vence el 2026-10-28');
+  });
+
+  it("a petición's alerta carries its materia, in the JSON and in --human (#330)", async () => {
+    const rt = makeRuntime();
+    await seed(rt);
+    const json = (await runJson(rt, 'alertas', '--fuentes', 'peticiones,f29')) as {
+      alertas: { tipo: string; peticion: number | null; materia: string | null }[];
+    };
+    expect(json.alertas.find((a) => a.tipo === 'peticion_estado')).toMatchObject({
+      peticion: 900123,
+      materia: 'Materia sintética de prueba',
+    });
+    expect(
+      json.alertas.filter((a) => a.tipo !== 'peticion_estado').every((a) => a.materia === null),
+    ).toBe(true);
+    const out = await run(rt, 'alertas', '--fuentes', 'peticiones');
+    expect(out).toContain('petición #900123 (Materia sintética de prueba)');
+    expect(out).toContain('Peticion en espera de Antecedentes');
   });
 
   it('--desde reaches the task', async () => {

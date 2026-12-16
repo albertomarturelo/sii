@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { HOSTS, testing, type JsonRequest, type Runtime } from '@albertomarturelo/sii-core';
-import { connect, datos, isError, propKeys, toolText } from '../test-helpers.js';
+import { PETICIONES_OK, connect, datos, isError, propKeys, toolText } from '../test-helpers.js';
 
 // Synthetic F29 estado rows (no SII, no PII): 2026-09 has nothing filed; the rest are Vigente.
 function makeRuntime(): Runtime {
@@ -13,6 +13,8 @@ function makeRuntime(): Runtime {
         landingUrl: HOSTS.miSii,
         datos,
         cookies: { TOKEN: 't' },
+        // Peticiones (GWT-RPC over requestText); Mi SII falls through to `datos`.
+        requestText: (url: string) => (url.endsWith('/peticion') ? PETICIONES_OK : undefined),
         requestJson: (url: string, options?: JsonRequest) => {
           if (!url.includes('getDeclaracionConEstados')) return { metaData: {}, data: null };
           const d = (options?.body as { data: { mes: string; anno: string } }).data;
@@ -58,6 +60,24 @@ describe('@albertomarturelo/sii-mcp alertas tool (in-memory client, fake runtime
       'f29:ok',
       'peticiones:omitida',
       'bienes_raices:omitida',
+    ]);
+  });
+
+  it("a petición's alerta carries its materia; the others carry null (#330)", async () => {
+    const runtime = makeRuntime();
+    await testing.seedSession(runtime);
+    const client = await connect(runtime);
+    const res = await client.callTool({
+      name: 'alertas',
+      arguments: { fuentes: ['f29', 'peticiones'] },
+    });
+    expect(isError(res)).toBe(false);
+    const json = JSON.parse(toolText(res)) as {
+      alertas: { tipo: string; peticion: number | null; materia: string | null }[];
+    };
+    expect(json.alertas.map((a) => [a.tipo, a.peticion, a.materia])).toEqual([
+      ['f29_sin_declarar', null, null],
+      ['peticion_estado', 900123, 'Materia sintética de prueba'],
     ]);
   });
 
