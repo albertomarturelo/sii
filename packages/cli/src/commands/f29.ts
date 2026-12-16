@@ -1,7 +1,8 @@
 // `sii f29 …` — Declaración Mensual de IVA. Thin calls into @albertomarturelo/sii-core tasks (ADR-003).
 // SESSION-KEYED (ADR-005): always reads the session principal — NO `--rut`; a represented
 // empresa's F29 needs the empresa's own session (logout→login). Fase 1 (robusta, sin GWT-RPC):
-//   - formulario <periodo> : la propuesta de IVA, etiquetada + agrupada (fuente: propuesta).
+//   - formulario <periodo> : la propuesta de IVA, etiquetada + agrupada (fuente: propuesta);
+//     `--presentada [--folio]` el formulario presentado, leído por folio (ADR-039).
 //   - overview <desde> [hasta] | <año> : posición por mes (estado/folio/total) en un rango.
 //   - status <periodo> : el estado crudo de las declaraciones del mes.
 //   - pdf <periodo> : descarga el/los PDF de la declaración presentada (ADR-022).
@@ -12,6 +13,7 @@ import type { Command } from 'commander';
 import {
   f29Formulario,
   f29Overview,
+  f29Presentada,
   f29Pdf,
   f29Status,
   f29Submit,
@@ -37,14 +39,56 @@ const printLineas = (lineas: readonly LineaF29[]): void => {
     out(`  ${l.codigo.padStart(4)} ${l.signo || ' '}  ${l.glosa ?? ''}  ${money(l.valor)}`);
 };
 
+const printGrupos = (grupos: Record<F29Grupo, readonly LineaF29[]>): void => {
+  let total = 0;
+  for (const g of GROUP_ORDER) {
+    const lineas = grupos[g];
+    if (lineas.length === 0) continue;
+    out(`${F29_GRUPO_LABELS[g]}:`);
+    printLineas(lineas);
+    total += lineas.length;
+  }
+  out(`${total} código(s).`);
+};
+
 export function registerF29(program: Command, runtime: Runtime): void {
   const f29 = program.command('f29').description('Declaración Mensual de IVA (F29).');
 
   f29
     .command('formulario')
-    .description('Propuesta de IVA de un período, etiquetada y agrupada (débitos, créditos, etc.).')
+    .description(
+      'Session-keyed. Propuesta de IVA de un período, etiquetada y agrupada (débitos, créditos, ' +
+        'etc.); con --presentada, el formulario que presentaste, con tus cifras tributarias.',
+    )
     .argument('<periodo>', 'Período tributario (YYYYMM o YYYY-MM).')
-    .action(async (periodoArg: string) => {
+    .option('--presentada', 'El formulario presentado (por defecto, la declaración vigente).')
+    .option('--folio <folio>', 'Un folio del período (implica --presentada).')
+    .action(async (periodoArg: string, opts: { presentada?: boolean; folio?: string }) => {
+      if (opts.presentada || opts.folio !== undefined) {
+        // The task validates the folio (a non-number is NaN → `validation`), before any session.
+        const folio = opts.folio === undefined ? undefined : Number(opts.folio);
+        const p = await f29Presentada(runtime, { periodo: periodoArg, folio });
+        emit(p, () => {
+          out(`F29 ${p.periodo} — ${fmtRut(p.rut)} (formulario · fuente: ${p.fuente})`);
+          if (!p.tieneDeclaracion) {
+            out('Nada presentado para el período.');
+            return;
+          }
+          out(
+            `Folio ${p.folio} · ${p.estado ?? 'sin estado'} · presentada ${p.fechaPresentacion ?? '—'}`,
+          );
+          if (p.corrigeFolio !== null) out(`Corrige el folio ${p.corrigeFolio}.`);
+          printGrupos(p.grupos);
+          out(`Total declarado: ${money(p.total)}`);
+          const otros = p.folios.filter((x) => x.folio !== p.folio);
+          if (otros.length > 0) {
+            out(
+              `Otros folios del período: ${otros.map((x) => `${x.folio} (${x.estado ?? '—'})`).join(', ')}`,
+            );
+          }
+        });
+        return;
+      }
       const f = await f29Formulario(runtime, { periodo: periodoArg });
       emit(f, () => {
         out(`F29 ${f.periodo} — ${fmtRut(f.rut)} (formulario · fuente: ${f.fuente})`);
@@ -52,15 +96,7 @@ export function registerF29(program: Command, runtime: Runtime): void {
           out('Sin propuesta para el período.');
           return;
         }
-        let total = 0;
-        for (const g of GROUP_ORDER) {
-          const lineas = f.grupos[g];
-          if (lineas.length === 0) continue;
-          out(`${F29_GRUPO_LABELS[g]}:`);
-          printLineas(lineas);
-          total += lineas.length;
-        }
-        out(`${total} código(s).`);
+        printGrupos(f.grupos);
       });
     });
 

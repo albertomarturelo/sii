@@ -1,10 +1,11 @@
 // Public F29 task API the surfaces call (ADR-003). Declaración Mensual de IVA, read-only.
 // FASE 1 (robusta, JSON SDI — sin GWT-RPC): three verbs over the two clean SDI-JSON facades
-// (propuesta + estado). The exact PRESENTED form (the full balance incl. totals 538/89/91) lives
-// behind a fragile 2-app GWT-RPC flow and is deferred to Fase 2 (its own PR + ADR). Here:
+// (propuesta + estado). FASE 2 (ADR-039): the PRESENTED form, by folio, over rfiInternet's
+// GWT-RPC `findDeclaracionesByFolio`. Here:
 //   - f29Formulario(periodo) — the IVA PROPUESTA's códigos, labeled (glosa) + grouped by the
 //     form's sections. `fuente: 'propuesta'` is explicit: it is SII's suggestion, not the filed
-//     form. (Fase 2 adds `fuente: 'presentada'`.)
+//     form. `f29Presentada` (Fase 2, ADR-039) is the filed form, `fuente: 'presentada'`, read
+//     by folio from rfiInternet's `findDeclaracionesByFolio`.
 //   - f29Overview(desde, hasta) — per-month, from the presented-declaración ESTADO: estado, folio,
 //     fecha and the declared `total` ("lo que pagué por mes"), across a date range.
 //   - f29Status(periodo) — the raw estado of one month (the declaración records SII holds).
@@ -17,13 +18,16 @@ import { Periodo } from '../periodo/index.js';
 import { Rut } from '../rut/index.js';
 import { F29Error, ValidationError } from '../errors/index.js';
 import { DEFAULT_SETTINGS } from '../config/index.js';
-import { fetchF29Estado, fetchF29Propuesta } from '../portal/f29.js';
+import { esDeclaracionVigente, fetchF29Estado, fetchF29Propuesta } from '../portal/f29.js';
+import { rfiCaller } from '../portal/f29-rfi.js';
+import { leerF29Presentada } from '../portal/f29-presentada.js';
+import type { F29PresentadaLectura } from '../portal/f29-presentada.js';
 import { F29_PDF_TIPOS, fetchF29Pdf } from '../portal/f29-pdf.js';
 import type { F29PdfTipo, F29PdfTipoArg } from '../portal/f29-pdf.js';
 import type { CodigoF29, DeclaracionEstadoF29, F29Estado } from '../portal/f29.js';
 import { F29_CODIGOS, glosaF29, grupoF29 } from '../portal/f29-codigos.js';
 import type { F29Grupo } from '../portal/f29-codigos.js';
-import type { AuditEntry, Clock, Runtime } from '../seams/index.js';
+import type { AuditEntry, Clock, PortalSession, Runtime } from '../seams/index.js';
 
 export type { CodigoF29, DeclaracionEstadoF29, F29Estado, F29Propuesta } from '../portal/f29.js';
 export type { F29PdfTipo, F29PdfTipoArg } from '../portal/f29-pdf.js';
@@ -134,6 +138,146 @@ export async function f29Formulario(
     throw e;
   }
 }
+
+// --- f29 formulario --presentada (the filed form, by folio; ADR-039) -------------
+
+/** One folio of the período, so a caller can pick another with `folio`. */
+export interface FolioF29 {
+  readonly folio: number;
+  readonly estado: string | null;
+}
+
+export interface F29Presentada {
+  readonly rut: string;
+  readonly periodo: string; // YYYY-MM
+  /** The filed form, read from SII by its folio (ADR-039); `propuesta` is `f29Formulario`. */
+  readonly fuente: 'presentada';
+  readonly tieneDeclaracion: boolean;
+  /** The folio read; null when nothing was filed for the período. */
+  readonly folio: number | null;
+  /** SII's estado label, verbatim. Never turned into « paid » / « unpaid »: SII's stamp is not
+   *  in what is read (ADR-039). */
+  readonly estado: string | null;
+  readonly fechaPresentacion: string | null; // DD/MM/YYYY (código 315)
+  /** The folio a modificatoria corrects (código 9902); null on a primitiva. */
+  readonly corrigeFolio: number | null;
+  readonly total: number | null; // the declared total (91, or 94 with recargo)
+  /** Every folio of the período (vigente, rejected, corrected), the one read included. */
+  readonly folios: readonly FolioF29[];
+  /** The filed códigos labeled + grouped like the propuesta's; an unobserved código lands in
+   *  `otros`, never dropped. */
+  readonly grupos: Record<F29Grupo, readonly LineaF29[]>;
+}
+
+export interface F29PresentadaArgs {
+  readonly periodo: string;
+  /** One folio of the período. Default: the vigente declaración. */
+  readonly folio?: number | undefined;
+}
+
+/** What the task reads from SII. Tests pass a fake one; the barrel exports only the task bound
+ *  to SII, so no surface reaches the facades (ADR-003). */
+export interface F29PresentadaFuentes {
+  readonly estado: (session: PortalSession, rut: Rut, periodo: Periodo) => Promise<F29Estado>;
+  readonly leer: (
+    session: PortalSession,
+    folio: number,
+    periodo: Periodo,
+  ) => Promise<F29PresentadaLectura>;
+}
+
+const FUENTES_SII: F29PresentadaFuentes = {
+  estado: (session, rut, periodo) => fetchF29Estado(session, { rut, periodo }),
+  leer: (session, folio, periodo) => leerF29Presentada(rfiCaller(session), folio, periodo),
+};
+
+/** The filed F29 of one período, by folio: its códigos labeled + grouped, its estado, fecha de
+ *  presentación, the folio it corrects and its total. Session-keyed (ADR-005). One SDI call for
+ *  the período's folios, then one GWT call for the folio, paced (ADR-039). */
+export function f29PresentadaCon(
+  fuentes: F29PresentadaFuentes,
+): (runtime: Runtime, args: F29PresentadaArgs) => Promise<F29Presentada> {
+  return async (runtime, args) => {
+    const periodo = Periodo.parse(args.periodo); // fail fast, no session opened
+    if (args.folio !== undefined && !(Number.isSafeInteger(args.folio) && args.folio > 0)) {
+      throw new ValidationError('El folio debe ser un entero positivo.');
+    }
+    await assertSelfOperating(runtime);
+    const start = runtime.clock.now().getTime();
+    try {
+      const res = await withSession(runtime, async (session, ctx): Promise<F29Presentada> => {
+        const rut = Rut.parse(ctx.sessionRut);
+        const estado = await fuentes.estado(session, rut, periodo);
+        // A saved borrador carries folio 0: only a filed declaración has a folio to read.
+        const filed = estado.declaraciones.filter(
+          (d): d is DeclaracionEstadoF29 & { folio: number } => d.folio !== null && d.folio > 0,
+        );
+        const folios = filed.map((d) => ({ folio: d.folio, estado: d.estado }));
+        const vacio: F29Presentada = {
+          rut: estado.rut,
+          periodo: periodo.formatted,
+          fuente: 'presentada',
+          tieneDeclaracion: false,
+          folio: null,
+          estado: null,
+          fechaPresentacion: null,
+          corrigeFolio: null,
+          total: null,
+          folios,
+          grupos: agrupar([]),
+        };
+        if (filed.length === 0) {
+          if (args.folio !== undefined) {
+            throw new ValidationError(
+              `El período ${periodo.formatted} no tiene declaraciones presentadas.`,
+            );
+          }
+          return vacio;
+        }
+        const lista = folios.map((f) => `${f.folio} (${f.estado ?? 'sin estado'})`).join(', ');
+        const elegida =
+          args.folio !== undefined
+            ? filed.find((d) => d.folio === args.folio)
+            : filed.find(esDeclaracionVigente);
+        if (elegida === undefined) {
+          throw new ValidationError(
+            args.folio !== undefined
+              ? `El folio ${args.folio} no es una declaración del período ${periodo.formatted}. ` +
+                  `Sus folios: ${lista}.`
+              : `El período ${periodo.formatted} no tiene una declaración vigente. ` +
+                  `Elige un folio: ${lista}.`,
+          );
+        }
+        await runtime.clock.sleep(pacingMs()); // the SDI call, then the GWT one (ADR-004)
+        const l = await fuentes.leer(session, elegida.folio, periodo);
+        return {
+          ...vacio,
+          tieneDeclaracion: true,
+          folio: l.folio,
+          estado: l.estado,
+          fechaPresentacion: l.fechaPresentacion,
+          corrigeFolio: l.corrigeFolio,
+          total: l.total,
+          grupos: agrupar(l.codigos),
+        };
+      });
+      // A receipt only: never a código's value or the total (ADR-039).
+      audit(runtime, 'f29_presentada', 'ok', {
+        rut: res.rut,
+        period: periodo.canonical,
+        count: Object.values(res.grupos).reduce((n, g) => n + g.length, 0),
+        durationMs: runtime.clock.now().getTime() - start,
+      });
+      return res;
+    } catch (e) {
+      audit(runtime, 'f29_presentada', 'failed', { period: periodo.canonical });
+      throw e;
+    }
+  };
+}
+
+/** The filed F29 of one período (`fuente: 'presentada'`), read from SII by folio (ADR-039). */
+export const f29Presentada = f29PresentadaCon(FUENTES_SII);
 
 // --- f29 status (raw estado of one month) ----------------------------------------
 

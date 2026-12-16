@@ -121,6 +121,7 @@ Read-only unless stated. `<periodo>` is `YYYY-MM` (or `YYYYMM`); `<año>` is `YY
 | `sii whoami` | The account's RUT, type, razón social/nombre and email (the user's own PII), and `regimen`: `regimenes` (the régimen tributario as SII names it: `codigo`, `glosa` = SII's own label, `fechaInicio`, `activo`, and a typed `id` that is `null` for a code not observed yet, so read `glosa`, never infer from the code; `[]` none registered, `null` not read), `inicioActividades`, `terminoGiro`, `obligadoF29Desde` (F29 due every month from that month, sin movimiento included, until the month of `terminoGiro` when set), `segundaCategoria` (`true`: F29 only in months with retención del emisor; `false`: SII registers something else, a primera-categoría regime or another category) and `diaF29` (12 or 20). `null` means SII's value is unknown: say so, never assume one. `--atributos` adds the SII atributos the regime comes from (`codigo`, `fechaInicio`, `activo`, `valor` for `SGPE`), to explain a `null` |
 | `sii operate --list` / `sii operate <rut>` / `sii operate --self` | The operable RUTs (self + represented empresas) / select one |
 | `sii f29 formulario <periodo>` | SII's IVA **propuesta** for the período, códigos labeled (glosa) and grouped |
+| `sii f29 formulario <periodo> --presentada [--folio <folio>]` | The **filed** F29, read from SII by folio (default: the `Vigente` one): the same grouped códigos (the remanente, 77, included), `estado` verbatim, `fechaPresentacion`, `corrigeFolio` (the folio a rectificatoria corrects, else `null`), `total`, and `folios` (every folio of the período, to pass one as `--folio`). It does not say whether it was paid. `tieneDeclaracion: false`: nothing filed |
 | `sii f29 status <periodo>` | The declaraciones of the período, with `estado` (see § 5) |
 | `sii f29 overview [desde] [hasta]` | Month-by-month position: estado, folio, declared `total` |
 | `sii f29 submit <periodo>` / `… --confirm <total>` | **Writes.** The filing preview (leaves a draft «Guardada» at SII) / FILES the F29. Only as § 6.2 says |
@@ -159,6 +160,8 @@ rail, and the user did not hand you that job.
 - **Estados** (`f29 status`, `estado` field): `Vigente` = filed (the declaración in force);
   `Guardada` = a draft saved in SII's own form, **not filed**; `Rechazada por pago
   inconcluso` = the payment did not complete. An empty list means nothing was filed.
+- **What was filed** is `f29 formulario --presentada`, never the propuesta: compare the two to
+  explain a difference, and read a past month's remanente there.
 - **The propuesta** (`f29 formulario`) is SII's pre-fill, built mostly from the RCV. It can be
   **incomplete**:
   - PPM;

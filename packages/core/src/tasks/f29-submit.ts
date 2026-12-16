@@ -25,8 +25,8 @@ import {
   fetchF29Estado,
   fetchF29Propuesta,
   iniciarFlujoPropuestaF29,
+  esDeclaracionVigente,
   iniciarFlujoSinMovimientoF29,
-  type DeclaracionEstadoF29,
   type F29Estado,
   type F29Propuesta,
 } from '../portal/f29.js';
@@ -127,10 +127,6 @@ function audit(runtime: Runtime, action: string, result: string, extra: Partial<
   recordAudit(runtime, { action, result, ...extra });
 }
 
-/** Observed estados: 1 Vigente (filed), 10 Guardada, 70 Rechazada por pago inconcluso. */
-const esVigente = (d: DeclaracionEstadoF29): boolean =>
-  d.estadoId === 1 || d.estado?.trim().toLowerCase() === 'vigente';
-
 interface Preparado {
   readonly propuesta: F29Propuesta;
   readonly validado: F29BorradorValidado;
@@ -159,7 +155,7 @@ async function preparar(
     );
   }
   const estado = await chain.estado(session, { rut, periodo });
-  const vigente = estado.declaraciones.find(esVigente);
+  const vigente = estado.declaraciones.find(esDeclaracionVigente);
   if (vigente) {
     throw new Rehusado(
       `El período ${periodo.formatted} ya tiene una declaración vigente` +
@@ -233,7 +229,7 @@ async function assertMesAnteriorPresentado(
 ): Promise<void> {
   const anterior = mesAnterior(periodo);
   const estado = await chain.estado(session, { rut, periodo: anterior });
-  if (estado.declaraciones.some(esVigente)) return;
+  if (estado.declaraciones.some(esDeclaracionVigente)) return;
   const inicio = await chain.inicioActividades(session);
   if (inicio !== null && antes(periodo, inicio)) {
     throw new Rehusado(
@@ -373,7 +369,7 @@ async function submitWith(
         // a body we cannot decode, a dead session — the in-band login wall included, observed only
         // on a read, #291) leaves the outcome unknown.
         const estado = await chain.estado(session, { rut: principal, periodo }).catch(() => null);
-        if (!estado?.declaraciones.some(esVigente)) {
+        if (!estado?.declaraciones.some(esDeclaracionVigente)) {
           if (e instanceof F29RechazoError) throw e;
           result = 'unconfirmed';
           throw new F29Error(
@@ -386,7 +382,8 @@ async function submitWith(
       }
 
       const estado = await chain.estado(session, { rut: principal, periodo }).catch(() => null);
-      const fila = estado?.declaraciones.find(esVigente) ?? estado?.declaraciones.at(-1) ?? null;
+      const fila =
+        estado?.declaraciones.find(esDeclaracionVigente) ?? estado?.declaraciones.at(-1) ?? null;
       folio = fila?.folio ?? null;
       result = 'ok';
       const filed: F29SubmitResult = {
