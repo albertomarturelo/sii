@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { HOSTS, testing, type Runtime } from '@albertomarturelo/sii-core';
-import { connect, datos, isError, toolText } from '../test-helpers.js';
+import {
+  ESTADO_PRESENTADA,
+  PRESENTADA_OK,
+  connect,
+  datos,
+  isError,
+  rfiText,
+  toolText,
+} from '../test-helpers.js';
 
 describe('@albertomarturelo/sii-mcp f29 tools (in-memory client, fake runtime, no SII)', () => {
   it('f29_formulario returns the propuesta grouped + labeled as JSON (session-keyed, no PII)', async () => {
@@ -214,5 +222,52 @@ describe('@albertomarturelo/sii-mcp f29 submit tools (in-memory client, fake run
     expect(JSON.parse(toolText(res))).toMatchObject({ type: 'sii_error' });
     expect(toolText(res)).toContain('rectificatoria');
     expect(urls).toEqual(['getDeclaracionConEstados']);
+  });
+
+  it('f29_formulario with fuente "presentada" returns the filed form by folio, no identity', async () => {
+    const runtime: Runtime = {
+      clock: new testing.FixedClock(new Date('2026-12-16T12:00:00Z')),
+      audit: new testing.RecordingAuditSink(),
+      store: new testing.InMemoryKeyValueStore(),
+      portal: new testing.FakePortalDriver({
+        restoreSession: {
+          landingUrl: HOSTS.miSii,
+          evaluate: datos,
+          cookies: { TOKEN: 't' },
+          requestJson: () => ESTADO_PRESENTADA,
+          requestText: rfiText(PRESENTADA_OK),
+        },
+      }),
+    };
+    const client = await connect(runtime);
+    await testing.seedSession(runtime);
+    const res = await client.callTool({
+      name: 'f29_formulario',
+      arguments: { periodo: '2026-01', fuente: 'presentada' },
+    });
+    expect(isError(res)).toBe(false);
+    expect(JSON.parse(toolText(res))).toMatchObject({
+      fuente: 'presentada',
+      folio: 9000000002,
+      estado: 'Vigente',
+      fechaPresentacion: '20/02/2026',
+      corrigeFolio: 9000000001,
+      total: 12345,
+      folios: [{ folio: 9000000001 }, { folio: 9000000002 }],
+    });
+    expect(toolText(res)).not.toContain('PII-MARKER-XYZ');
+    expect(toolText(res)).not.toContain('192.0.2.1');
+
+    const malo = await client.callTool({
+      name: 'f29_formulario',
+      arguments: { periodo: '2026-01', folio: 123 },
+    });
+    expect(isError(malo)).toBe(true);
+    expect(JSON.parse(toolText(malo))).toMatchObject({ type: 'validation' });
+
+    const { tools } = await client.listTools();
+    const desc = tools.find((t) => t.name === 'f29_formulario')!.description!;
+    expect(desc).toContain('presentada');
+    expect(desc).toContain('No dice si se pagó');
   });
 });

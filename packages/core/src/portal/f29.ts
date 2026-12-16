@@ -91,6 +91,11 @@ export interface DeclaracionEstadoF29 {
   readonly codigo: number | null;
 }
 
+/** A filed, current declaración. Observed estados: 1 Vigente (filed), 10 Guardada, 70 Rechazada
+ *  por pago inconcluso. */
+export const esDeclaracionVigente = (d: DeclaracionEstadoF29): boolean =>
+  d.estadoId === 1 || d.estado?.trim().toLowerCase() === 'vigente';
+
 /** The presented-F29 status for one (RUT, período): the declaración records SII holds. Empty
  *  `declaraciones` (wire `data:[]`) is a legitimate "nada presentado", NOT an error. */
 export interface F29Estado {

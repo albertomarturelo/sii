@@ -1,13 +1,14 @@
 // F29 MCP tools — Declaración Mensual de IVA. Thin calls into @albertomarturelo/sii-core tasks (ADR-003).
 // Read-only, except f29_submit_preview (writes a borrador) and f29_submit (files; ADR-029). SESSION-KEYED (ADR-005): reads the session principal, NO `rut` — a represented
 // empresa's F29 needs the empresa's own session (the task rejects a representing operate
-// pointer). zod input (ADR-011). Fase 1 (robusta, sin GWT-RPC): formulario (propuesta) +
+// pointer). zod input (ADR-011). formulario (propuesta, or the filed form by folio — ADR-039) +
 // overview (estado por rango) + status (estado de un mes).
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   f29Formulario,
   f29Overview,
+  f29Presentada,
   f29Pdf,
   f29Status,
   f29Submit,
@@ -25,17 +26,33 @@ export function registerF29Tools(server: McpServer, runtime: Runtime): void {
   server.registerTool(
     'f29_formulario',
     {
-      title: 'F29 formulario (propuesta IVA, agrupado)',
+      title: 'F29 formulario (propuesta o presentado, agrupado)',
       description:
-        'Propuesta de IVA de un período (YYYYMM o YYYY-MM): los códigos del F29 etiquetados con ' +
-        'su glosa y agrupados (débitos/ventas, créditos/compras, retenciones·PPM, otros, ' +
-        'determinación). `fuente: "propuesta"` — es la sugerencia del SII, no el formulario ' +
-        'presentado. Session-keyed: lee tu propio F29; para una empresa, inicia sesión como ella.',
-      inputSchema: { periodo: z.string() },
+        'Los códigos del F29 de un período (YYYYMM o YYYY-MM), etiquetados con su glosa y ' +
+        'agrupados (débitos/ventas, créditos/compras, retenciones·PPM, otros, determinación). ' +
+        'Por defecto `fuente: "propuesta"`: la sugerencia del SII, no lo presentado. Con ' +
+        '`fuente: "presentada"`, el formulario que presentaste, leído del SII por folio: tus ' +
+        'cifras tributarias (incluido el remanente), estado tal como lo dice el SII, fecha de ' +
+        'presentación, el folio que corrige y el total; `folios` lista los del período y ' +
+        '`folio` elige uno (por defecto, la declaración vigente). No dice si se pagó. ' +
+        'Session-keyed: lee tu propio F29; para una empresa, inicia sesión como ella.',
+      inputSchema: {
+        periodo: z.string(),
+        fuente: z.enum(['propuesta', 'presentada']).optional(),
+        folio: z.number().int().positive().optional(),
+      },
       annotations: { readOnlyHint: true },
     },
-    ({ periodo }) =>
-      toolText(async () => JSON.stringify(await f29Formulario(runtime, { periodo }), null, 2)),
+    ({ periodo, fuente, folio }) =>
+      toolText(async () =>
+        JSON.stringify(
+          fuente === 'presentada' || folio !== undefined
+            ? await f29Presentada(runtime, { periodo, folio })
+            : await f29Formulario(runtime, { periodo }),
+          null,
+          2,
+        ),
+      ),
   );
 
   server.registerTool(

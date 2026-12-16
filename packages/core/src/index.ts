@@ -69,6 +69,7 @@ export {
   f29Formulario,
   f29Overview,
   f29Pdf,
+  f29Presentada,
   f29Status,
   F29_GRUPO_LABELS,
   F29_PDF_TIPOS,
@@ -76,6 +77,9 @@ export {
 } from './tasks/f29.js';
 export type {
   F29Formulario,
+  F29Presentada,
+  F29PresentadaArgs,
+  FolioF29,
   F29Overview,
   F29OverviewArgs,
   MesF29,

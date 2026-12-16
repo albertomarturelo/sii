@@ -430,6 +430,7 @@ en la conversación — lo abres tú desde la ruta que indica.
 - «Tengo la observación B102: ¿qué informaron las corredoras y fondos sobre mí en la Renta 2026?» → `f22_terceros` (resumen, luego `dj`)
 - «¿Cuál es mi posición de IVA mes a mes en el F29 durante 2026?» → `f29_overview`
 - «Dame la propuesta del F29 de mayo 2026, agrupada por línea.» → `f29_formulario`
+- «¿Qué declaré en el F29 de marzo? ¿De dónde sale el remanente?» → `f29_formulario` (`fuente: "presentada"`)
 - «Descárgame el PDF del F29 de mayo 2026 con su comprobante de pago.» → `f29_pdf`
 - «¿Qué documentos tributarios está autorizado a emitir el RUT 77.777.777-7?» → `dte_authorized` (público, sin login)
 - «Prepara un borrador de factura a mi cliente por $1.000.000 y muéstrame el PDF de vista previa.» → `dte_borrador_save` + `dte_preview_pdf` (nunca emite)
@@ -471,7 +472,7 @@ Salida **JSON por defecto** (pipeable a `jq`); `--human` para lectura. El header
 | `sii f22 observaciones <año> [--folio]` | Observaciones/inconsistencias del F22 |
 | `sii f22 historial <año> [--folio]` | Línea de tiempo de eventos del F22 (devoluciones, giros, rectificatorias) |
 | `sii f22 terceros <año> [--dj <código>] [--pagina <n>]` | Lo que informaron sobre ti tus agentes retenedores e informantes (DJ): sin `--dj`, el resumen por DJ (una consulta); con `--dj`, sus filas |
-| `sii f29 formulario <periodo>` | Propuesta de IVA (F29) etiquetada + agrupada |
+| `sii f29 formulario <periodo> [--presentada] [--folio]` | Propuesta de IVA (F29) etiquetada + agrupada; con `--presentada`, el formulario presentado, por folio |
 | `sii f29 overview <desde> <hasta> \| <año>` | Posición de IVA mes a mes en un rango |
 | `sii f29 status <periodo>` | Estado del F29 de un mes |
 | `sii f29 pdf <periodo> [--tipo] [--out]` | Descarga el PDF del F29 presentado (y su comprobante de pago) |
