@@ -1,4 +1,4 @@
-import { LOGIN_HOST } from '../../config/index.js';
+import { GWT_LOGIN_HOSTS, HOSTS, LOGIN_HOST } from '../../config/index.js';
 import { SessionExpiredError, UnexpectedResponseError } from '../../errors/index.js';
 
 /** How much of a non-JSON body the error carries. Enough to recognise the quirk (a bare
@@ -57,10 +57,18 @@ function bodySnippet(body: string): string {
 /** Login-wall detection for an authenticated FORM POST (ADR-017). Unlike `requestJson`,
  *  an HTML body is EXPECTED (the `TMBECN_*` emit CGIs render HTML), so the content-type
  *  heuristic can't apply — a dead session is detected purely by the response landing on
- *  `LOGIN_HOST` (URL-based, ADR-009). Returns an actionable `SessionExpiredError`, else
- *  null. Pure → unit-tested without a browser. */
+ *  `LOGIN_HOST` (URL-based, ADR-009). The raw-text and binary requests use it too.
+ *  `crepInternet` (e-RUT) sends a dead jar to `zeus.sii.cl` instead, on the same login path
+ *  (observed 2026-12-24, ADR-040): that host counts only TOGETHER with the path, so another
+ *  page on `zeus` is never read as a dead session. The landing URL repeats the request's
+ *  fields in its query, so it never goes in the message. Returns an actionable
+ *  `SessionExpiredError`, else null. Pure → unit-tested without a browser. */
 export function formLoginWallError(finalUrl: string): Error | null {
-  return new URL(finalUrl).hostname === LOGIN_HOST ? new SessionExpiredError() : null;
+  const url = new URL(finalUrl);
+  const wall =
+    url.hostname === LOGIN_HOST ||
+    (GWT_LOGIN_HOSTS.includes(url.hostname) && url.pathname === HOSTS.loginPath);
+  return wall ? new SessionExpiredError() : null;
 }
 
 /** Larger than the observed stub (344 bytes) with room for a longer origin URL; a real portal

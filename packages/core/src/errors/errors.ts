@@ -185,3 +185,9 @@ export class BienesRaicesError extends SiiError {}
  *  representing pointer, ADR-005). SII's message verbatim where one exists — never translated
  *  (ADR-004). A missing session is `SessionExpiredError`, not this. */
 export class ProfileError extends SiiError {}
+
+/** SII rejected an e-RUT read (`crepInternet`, ADR-040), the answer was not the observed shape
+ *  ("scraper roto"), or the request is invalid for its session-keyed contract (a representing
+ *  pointer, a serie that is not vigente). SII's text verbatim where one exists. A missing session
+ *  is `SessionExpiredError`, not this. */
+export class ErutError extends SiiError {}

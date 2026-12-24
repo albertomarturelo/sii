@@ -106,6 +106,18 @@ describe('formLoginWallError (authenticated form-POST login-wall, ADR-017)', () 
     expect(e?.message).toContain('sii auth login');
   });
 
+  it('a landing on zeus + the login path is the wall too, and its query never leaks (ADR-040)', () => {
+    const e = formLoginWallError(
+      'https://zeus.sii.cl/AUT2000/InicioAutenticacion/IngresoRutClave.html?https://www4.sii.cl/crepInternet/pdfGen?r=11111111&s=000000000000',
+    );
+    expect(e).toBeInstanceOf(SessionExpiredError);
+    expect(e?.message).not.toMatch(/11111111|000000000000/);
+  });
+
+  it('another page on zeus is NOT a wall → null', () => {
+    expect(formLoginWallError('https://zeus.sii.cl/avisos/mantencion.html')).toBeNull();
+  });
+
   it('an HTML response on the emit host (loa.sii.cl) is NOT a wall (HTML is expected) → null', () => {
     // Unlike requestJson, an HTML body from the TMBECN_* CGIs is the normal case.
     expect(

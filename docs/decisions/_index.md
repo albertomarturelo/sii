@@ -44,3 +44,4 @@ Foundational decisions for the TypeScript rewrite. Lineage to the Python
 | 037 | [A model proposes issues — `proposed` in the repo, a redacted draft over the MCP](037-model-proposed-issues.md) | Accepted | 2026-11-20 |
 | 038 | [`profile` — the account's domicilio and actividades económicas, from Mi SII](038-profile-mi-sii-opc-112.md) | Accepted | 2026-12-10 |
 | 039 | [F29 Fase 2 — a filed F29's códigos from `findDeclaracionesByFolio`, cold over HTTP](039-f29-fase2-find-declaraciones-by-folio.md) | Accepted | 2026-12-16 |
+| 040 | [`erut` — list the principal's e-RUT cédulas with their estado, download and open one](040-erut-list-pdf.md) | Accepted | 2026-12-24 |
