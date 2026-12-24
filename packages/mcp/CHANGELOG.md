@@ -9,6 +9,18 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.30.0 — 2026-12-24
+
+### Added
+
+- **`erut_list`** (#343): the account's e-RUT cédulas and their estado.
+- **`erut_pdf`** (#343): saves the PDF of a vigente e-RUT (`serie`, `directorio`, both optional) and
+  returns its path, never its content.
+
+### Fixed
+
+- A request bounced to SII's login on `zeus.sii.cl` is reported as `session_expired`.
+
 ## 0.29.0 — 2026-12-16
 
 ### Added

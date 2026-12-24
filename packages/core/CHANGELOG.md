@@ -4,6 +4,21 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.30.0 — 2026-12-24
+
+### Added
+
+- **`erutList` / `erutPdf`** (#343, ADR-040): the session principal's e-RUT cédulas with their
+  estado, and the PDF of a vigente one written through `runtime.files` and returned as a
+  descriptor. Session-keyed; curated, no `raw`. New types `CedulaErut`, `EstadoCedula`,
+  `OrigenCedula`, `ErutListResult`, `ErutPdfArgs`, `ErutPdfDoc`, and `ErutError` (kind
+  `sii_error`).
+
+### Fixed
+
+- `requestBinary`, `requestText` and `requestForm` raise `SessionExpiredError` on a landing on
+  `zeus.sii.cl` at the login path, not only on `zeusr.sii.cl`.
+
 ## 0.29.0 — 2026-12-16
 
 ### Added
