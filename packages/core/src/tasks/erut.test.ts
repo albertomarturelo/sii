@@ -159,6 +159,7 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
     await seed(rt);
     const e = await erutList(rt).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ErutError);
+    expect((e as Error).message).toContain('el listado de e-RUT');
     expect((e as Error).message).not.toMatch(/\d{7}|SINTETICA|\.\.\/x/);
   });
 

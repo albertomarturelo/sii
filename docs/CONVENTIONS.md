@@ -119,6 +119,9 @@ These stay always on, because breaking them locks or misreads the account anywhe
 - **Portal session detection is URL-based, not DOM-based.** Landing on
   `zeusr.sii.cl` means not authenticated; any other host means we reached the
   destination. URL is part of the auth contract; DOM markers are a guess.
+  **`zeus.sii.cl` is a login wall too, but only on the login path.** `crepInternet` (the e-RUT)
+  bounces a dead jar there (observed 2026-12-24). Both drivers check host AND path
+  (`formLoginWallError`), so another page on `zeus` is never read as a dead session. (ADR-040)
   **The HTTP login is the one exception: success and rejection both answer `200` on
   `zeusr.sii.cl`** (observed 2026-10-17). Success there means the session cookies were
   set AND the body's navigation leaves `LOGIN_HOST`, and the Mi SII identity read that

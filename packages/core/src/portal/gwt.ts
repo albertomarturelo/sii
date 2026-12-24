@@ -361,12 +361,14 @@ function cachedBoxKey(v: Gwt7Node): string | null {
 }
 
 /** The protocol-7 codec over one set of layouts and one permutation's signatures. `fail` builds
- *  the error the caller's surface raises (the F29 facade passes `F29Error`). */
+ *  the error the caller's surface raises (the F29 facade passes `F29Error`), and `roto` opens the
+ *  "scraper roto" message, so it names the caller's own document. */
 export class Gwt7Codec {
   constructor(
     private readonly layouts: Gwt7Layouts,
     private readonly sigs: Readonly<Record<string, string>>,
     private readonly fail: (message: string) => Error,
+    private readonly roto: string = GWT7_ROTO,
   ) {}
 
   /** Build the `text/x-gwt-rpc` body for `call`. A class missing from the layouts or the
@@ -673,7 +675,7 @@ export class Gwt7Codec {
     return v;
   }
   private err(detail: string): Error {
-    return this.fail(`${GWT7_ROTO} (${detail})`);
+    return this.fail(`${this.roto} (${detail})`);
   }
 }
 

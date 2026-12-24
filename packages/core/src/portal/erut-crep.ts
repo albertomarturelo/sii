@@ -72,8 +72,8 @@ export interface CedulaErut {
   readonly descargable: boolean;
 }
 
-const roto = (what: string): ErutError =>
-  new ErutError(`No se pudo interpretar el listado de e-RUT de SII (scraper roto): ${what}.`);
+const ROTO = 'No se pudo interpretar el listado de e-RUT de SII (scraper roto)';
+const roto = (what: string): ErutError => new ErutError(`${ROTO}: ${what}.`);
 const crepError = (message: string): Error => new ErutError(message);
 
 const isNode = (v: Gwt7Value | undefined): v is Gwt7Node =>
@@ -141,6 +141,7 @@ export async function fetchCedulas(session: PortalSession, rut: Rut): Promise<Ce
         { write: ERUT_WRITE_LAYOUT, read: ERUT_READ_LAYOUT },
         perm.sigs,
         crepError,
+        ROTO,
       );
       return codec.encodeRequest({
         moduleBase: CREP_FACADE.moduleBase,
