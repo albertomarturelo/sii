@@ -260,6 +260,27 @@ describe('HttpPortalDriver — session primitives', () => {
     expect([...r.bytes]).toEqual([0x25, 0x50, 0x44, 0x46]);
   });
 
+  it('a download bounced to zeus is a dead session, for every caller of requestBinary (ADR-040)', async () => {
+    const { impl } = fakeFetch((url) =>
+      new URL(url).hostname === 'www4.sii.cl' || new URL(url).hostname === 'loa.sii.cl'
+        ? {
+            status: 302,
+            headers: {
+              location: `https://zeus.sii.cl/AUT2000/InicioAutenticacion/IngresoRutClave.html?${url}`,
+            },
+          }
+        : { headers: { 'content-type': 'text/html' }, body: '<html>login</html>' },
+    );
+    const session = await new HttpPortalDriver(impl).restore({ cookies: [] });
+    for (const url of [
+      'https://www4.sii.cl/crepInternet/pdfGen',
+      'https://www4.sii.cl/f29.pdf',
+      'https://loa.sii.cl/bte.pdf',
+    ]) {
+      await expect(session.requestBinary(url)).rejects.toBeInstanceOf(SessionExpiredError);
+    }
+  });
+
   it('carries cookies across a redirect in goto', async () => {
     const { impl, calls } = fakeFetch((url, nth) => {
       if (nth === 1) {

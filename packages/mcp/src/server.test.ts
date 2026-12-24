@@ -48,6 +48,8 @@ describe('@albertomarturelo/sii-mcp server (in-memory client, fake runtime, no S
       'dte_empresas',
       'dte_pdf',
       'dte_preview_pdf',
+      'erut_list',
+      'erut_pdf',
       'f22_formulario',
       'f22_historial',
       'f22_observaciones',

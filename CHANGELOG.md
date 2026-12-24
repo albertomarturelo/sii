@@ -23,6 +23,12 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Added:** `sii erut list` / `erut_list` and `sii erut pdf` / `erut_pdf`: the account's e-RUT (cédula
+  RUT electrónica) with their estado, and the PDF of a vigente one, saved to disk. `--open` (CLI)
+  opens it in the system's viewer (ADR-040).
+- **Fixed:** a download that SII bounces to its login on `zeus.sii.cl` is reported as
+  `session_expired`, as one bounced to `zeusr` already was.
+
 ## 0.29.0 — 2026-12-16 — Lo pendiente
 
 A minor release: the Registro de Compras' other sections.

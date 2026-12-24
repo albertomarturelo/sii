@@ -36,6 +36,8 @@ sii auth status                # who am I / operating as whom / is unattended lo
 sii auth unblock               # lift the block after fixing the Clave (terminal only)
 sii peticiones list            # administrative requests + their state timeline
 sii bienes-raices list         # predios you pay contribuciones for + unpaid cuotas
+sii erut list                  # your e-RUT cédulas and their estado
+sii erut pdf --open            # download the vigente e-RUT and open it
 sii whoami                     # who you are + your régimen tributario, as SII names it
 sii profile                    # your registered addresses and actividades económicas
 sii rcv summary 2026-05        # RCV (compras) summary for a period

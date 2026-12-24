@@ -36,6 +36,7 @@ import { registerPeticionesTools } from './tools/peticiones.js';
 import { registerCarpetaTools } from './tools/carpeta.js';
 import { registerAlertasTools } from './tools/alertas.js';
 import { registerBienesRaicesTools } from './tools/bienes-raices.js';
+import { registerErutTools } from './tools/erut.js';
 import { registerProfileTools } from './tools/profile.js';
 
 const jsonResource = (uri: URL, value: unknown) => ({
@@ -237,6 +238,7 @@ export function buildServer(runtime: Runtime): McpServer {
   registerCarpetaTools(server, runtime);
   registerAlertasTools(server, runtime);
   registerBienesRaicesTools(server, runtime);
+  registerErutTools(server, runtime);
   registerProfileTools(server, runtime);
 
   return server;

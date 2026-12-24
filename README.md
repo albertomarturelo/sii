@@ -412,7 +412,7 @@ reversible y sin efecto legal, así que no pide ceremonia
 ([ADR-023](docs/decisions/023-factura-borradores-only.md)). **Emitir** una factura
 no está expuesto en ninguna herramienta.
 
-Las herramientas que **descargan documentos** (`f29_pdf`, `bte_pdf`, `dte_pdf`, `dte_preview_pdf`) escriben el archivo en tu
+Las herramientas que **descargan documentos** (`f29_pdf`, `bte_pdf`, `dte_pdf`, `dte_preview_pdf`, `erut_pdf`) escriben el archivo en tu
 disco y devuelven **solo su ruta y tamaño, nunca el contenido**: un F29 lleva razón
 social, domicilio y tu posición financiera completa, así que el documento no entra
 en la conversación — lo abres tú desde la ruta que indica.
@@ -441,6 +441,7 @@ en la conversación — lo abres tú desde la ruta que indica.
 - «¿En qué régimen tributario me tiene registrado el SII?» → `whoami` (`regimen.regimenes`)
 - «¿Qué domicilio y qué actividades económicas tengo registradas en el SII?» → `profile`
 - «¿Tengo cuotas de contribuciones vencidas?» → `bienes_raices_list`
+- «Descarga mi e-RUT vigente.» → `erut_pdf`
 - «¿Qué tengo pendiente con el SII que no me hayan avisado?» → `alertas`
 - «Prepárame el F29 de mayo 2026 con la propuesta del SII y muéstrame el total.» → `f29_submit_preview` (luego `f29_submit` solo con tu aprobación)
 - «Septiembre no tuvo movimiento: prepárame el F29 sin movimiento.» → `f29_submit_preview` con `sinMovimiento` (luego `f29_submit` con `sinMovimiento` y total 0, solo con tu aprobación)
@@ -495,6 +496,8 @@ VENTAS no tiene secciones.
 | `sii whoami [--atributos]` | Razón social/nombre + correo de la cuenta autenticada, y lo que el SII registra de ella: el régimen tributario con el nombre que le da el SII (p. ej. Pro Pyme General), inicio de actividades, desde cuándo debe F29, si es segunda categoría y el día de vencimiento del F29. Lo que el SII no dice sale como desconocido, nunca supuesto |
 | `sii profile` | Tus direcciones registradas en el SII (casa matriz y sucursales) y tus actividades económicas (código, giro, categoría, IVA, inicio y término). Expone tu domicilio |
 | `sii bienes-raices list` | Predios por los que pagas contribuciones (Mi SII) y sus cuotas por pagar: vencidas, vigentes, vencimiento y total |
+| `sii erut list` | Tus e-RUT (cédula RUT electrónica) registradas en el SII: serie, estado (vigente o invalidada, y por quién) y fecha de emisión |
+| `sii erut pdf [--serie <n>] [--out <dir>] [--open]` | Descarga el PDF de una e-RUT vigente; `--open` lo abre en el visor del sistema. El archivo contiene datos personales |
 | `sii alertas [--fuentes f22,f29,peticiones,bienes_raices] [--desde <fecha>]` | Lo que el SII tiene pendiente contigo y no te avisa (F22, F29, peticiones, contribuciones), con `id` estable; ~20 consultas al SII |
 
 Las superficies **session-keyed** (`f22`, `f29`, `bte`) leen siempre el principal

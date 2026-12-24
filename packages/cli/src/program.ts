@@ -63,6 +63,8 @@ import { registerBte } from './commands/bte.js';
 import { registerPeticiones } from './commands/peticiones.js';
 import { registerAlertas } from './commands/alertas.js';
 import { registerBienesRaices } from './commands/bienes-raices.js';
+import { registerErut } from './commands/erut.js';
+import { type FileOpener, openInViewer } from './open-file.js';
 import { registerProfile } from './commands/profile.js';
 
 // The published version, read from this package's own package.json at runtime (one
@@ -70,7 +72,11 @@ import { registerProfile } from './commands/profile.js';
 const pkgVersion = (createRequire(import.meta.url)('../package.json') as { version: string })
   .version;
 
-export function buildProgram(runtime: Runtime, prompters: Prompters = nodePrompters): Command {
+export function buildProgram(
+  runtime: Runtime,
+  prompters: Prompters = nodePrompters,
+  openFile: FileOpener = openInViewer,
+): Command {
   const program = new Command();
   program
     .name('sii')
@@ -338,6 +344,7 @@ export function buildProgram(runtime: Runtime, prompters: Prompters = nodePrompt
   registerAlertas(program, runtime);
   registerBienesRaices(program, runtime);
   registerProfile(program, runtime);
+  registerErut(program, runtime, openFile);
 
   // Make `--json`/`--human` parse after a subcommand too (`sii f22 status --human`), by
   // adding them to every leaf command — after the register fns have built their subtrees.

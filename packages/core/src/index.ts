@@ -153,6 +153,15 @@ export type { PeticionesResult, Peticion, EstadoPeticion } from './tasks/peticio
 export { carpetaInstituciones } from './tasks/carpeta.js';
 export { bienesRaicesList } from './tasks/bienes-raices.js';
 export type { BienesRaicesResult, CuotaContribucion, Predio } from './tasks/bienes-raices.js';
+export { erutList, erutPdf } from './tasks/erut.js';
+export type {
+  CedulaErut,
+  ErutListResult,
+  ErutPdfArgs,
+  ErutPdfDoc,
+  EstadoCedula,
+  OrigenCedula,
+} from './tasks/erut.js';
 export { profile } from './tasks/profile.js';
 export type {
   Actividad,
