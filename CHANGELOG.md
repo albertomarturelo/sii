@@ -23,11 +23,24 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `sii erut list` / `erut_list` and `sii erut pdf` / `erut_pdf`: the account's e-RUT (cédula
-  RUT electrónica) with their estado, and the PDF of a vigente one, saved to disk. `--open` (CLI)
-  opens it in the system's viewer (ADR-040).
-- **Fixed:** a download that SII bounces to its login on `zeus.sii.cl` is reported as
-  `session_expired`, as one bounced to `zeusr` already was.
+## 0.30.0 — 2026-12-24 — La cédula
+
+A minor release: your e-RUT (cédula RUT electrónica), listed, downloaded and opened.
+
+**`erut` (#343, PR #344, ADR-040).** Until now, getting your e-RUT meant a visit to SII's portal.
+- `sii erut list` / `erut_list`: every cédula SII lists for the account, with serie, `estado`
+  (`vigente`, `invalidada_por_contribuyente`, `invalidada_por_sii`), origen and fecha de emisión.
+- `sii erut pdf` / `erut_pdf`: saves the PDF of a vigente one and returns its path, never its
+  content. `--serie` picks one when there are several, `--out` (MCP `directorio`) the folder, and
+  `--open` (CLI only) opens it in the system's viewer.
+- The account's own e-RUT only: for an empresa, log in as the empresa. Read only: it never
+  requests or invalidates a cédula.
+- Core: `erutList`, `erutPdf` and their types, and `ErutError`.
+
+**Fixed.** A request that SII bounces to its login on `zeus.sii.cl` is reported as
+`session_expired`, as one bounced to `zeusr` already was.
+
+A MINOR: one Added line. Nothing breaks.
 
 ## 0.29.0 — 2026-12-16 — Lo pendiente
 
