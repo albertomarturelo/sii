@@ -23,9 +23,21 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Added:** `erut list` / `erut_list` / `erutList` say who may use each cédula: `usuarioNombre` and
-  `usuarioRut`, `null` when SII sends none or what it sends is not valid (ADR-040 amendment). It is
-  personal data and can be a third party's; it never goes to the audit log.
+## 0.31.0 — 2026-12-25 — Quién la usa
+
+A minor release: `erut list` says who may use each e-RUT.
+
+**The usuario de la cédula (PR #346, ADR-040 amendment).** Supermarkets and restaurants check the
+e-RUT's bearer against their cédula de identidad and write that person's RUT on the factura (Res.
+Ex. SII 121 of 2024, resolutivo 4°). With several cédulas, the list did not say whose each one was.
+- `sii erut list` / `erut_list` / `erutList`: each cédula carries `usuarioNombre`, as SII writes it,
+  and `usuarioRut`. `--human` prints them too.
+- `null` means that SII sent none or that what it sent is not valid (a RUT with a wrong DV, a name
+  whose own RUT is another), not that the cédula has no usuario. It never fails the list.
+- It is personal data and can be a third party's: over the MCP it reaches the assistant. It never
+  goes to the audit log or an error message. `erut pdf` is unchanged.
+
+A MINOR: one Added line. Nothing breaks.
 
 ## 0.30.0 — 2026-12-24 — La cédula
 

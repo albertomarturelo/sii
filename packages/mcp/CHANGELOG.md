@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.31.0 — 2026-12-25
+
+### Added
+
+- **`erut_list`** (#346): each cédula carries `usuarioNombre` and `usuarioRut`, the person who may use
+  it (`null` when SII sends none or what it sends is not valid). Personal data, possibly a third
+  party's, that reaches the assistant: the tool's description says so.
+
 ## 0.30.0 — 2026-12-24
 
 ### Added
