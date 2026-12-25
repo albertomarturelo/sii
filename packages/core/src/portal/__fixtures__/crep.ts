@@ -44,7 +44,9 @@ function contribuyente(p: PersonaCrep): Gwt7Node {
   const v: Gwt7Value[] = [...ERUT_READ_LAYOUT[`${TO}ContribuyenteTo`]!].map(() => null);
   v[0] = p.materno ?? null;
   v[1] = p.paterno ?? null;
+  v[5] = p.dv ?? null;
   v[15] = p.nombres ?? null;
+  v[20] = p.rut == null ? null : long(p.rut);
   return node(`${TO}ContribuyenteTo`, v);
 }
 
@@ -57,6 +59,8 @@ export interface FilaCrep {
   readonly dv?: string;
   /** The usuario de la cédula; null when SII sends none. */
   readonly usuario?: PersonaCrep | null;
+  /** The person inside field 34, when it is not the row's usuario. */
+  readonly persona?: PersonaCrep;
 }
 
 export function cedula(f: FilaCrep = {}): Gwt7Node {
@@ -75,7 +79,8 @@ export function cedula(f: FilaCrep = {}): Gwt7Node {
   v[29] = usuario?.rut == null ? null : long(usuario.rut);
   v[30] = f.serie === undefined ? '100000000001' : f.serie;
   v[31] = contribuyente(SOLICITANTE);
-  v[33] = usuario === null ? null : contribuyente(usuario);
+  const persona = f.persona ?? usuario;
+  v[33] = persona === null ? null : contribuyente(persona);
   return node(`${TO}CedulaPapelTo`, v);
 }
 

@@ -147,6 +147,17 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
     expect(c).toMatchObject({ usuarioNombre: nombre, usuarioRut: rut });
   });
 
+  it.each([
+    ['another RUT', { ...USUARIA, rut: OTRO_USUARIO.rut }],
+    ['another DV', { ...USUARIA, dv: 'SINTETICA' }],
+    ['no RUT', { ...USUARIA, rut: null }],
+  ])('a name whose own object carries %s is not returned, and the RUT stands', async (_w, p) => {
+    const { rt } = makeRuntime(listado([cedula({ persona: p })]));
+    await seed(rt);
+    const [c] = (await erutList(rt)).cedulas;
+    expect(c).toMatchObject({ usuarioNombre: null, usuarioRut: '22222222-2' });
+  });
+
   it('audits no person: neither name nor RUT', async () => {
     const { rt } = makeRuntime(VARIAS);
     await seed(rt);
@@ -294,6 +305,18 @@ describe('erutPdf (ADR-040)', () => {
     expect((e as Error).message).toMatch(message);
     expect((e as Error).message).not.toMatch(PERSONA);
     expect(calls.pdfs).toEqual([]);
+  });
+
+  it.each([
+    ['none', { usuario: null }],
+    ['an invalid RUT', { usuario: { ...USUARIA, dv: '9' } }],
+    ['a name of someone else', { persona: OTRO_USUARIO }],
+  ])('downloads whatever the usuario is: %s', async (_what, fila) => {
+    const { rt } = makeRuntime(listado([cedula(fila)]));
+    await seed(rt);
+    const doc = await erutPdf(rt, { directorio: DIR });
+    expect(doc.bytes).toBe(PDF.length);
+    expect(JSON.stringify(doc)).not.toMatch(PERSONA);
   });
 
   it('takes the serie asked for when several are vigentes', async () => {

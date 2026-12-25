@@ -4,9 +4,10 @@ import { buildProgram } from '../program.js';
 import { datos, fakePrompters, run, runJson, seed } from '../test-helpers.js';
 
 // A synthetic crepInternet listing (no SII, no PII) for 11.111.111-1: serie 100000000001, vigente,
-// emitida 05/03/2024, usuaria 22.222.222-2. A literal because the encoder is core-test-internal (`encodeOk7`).
+// emitida 05/03/2024, usuaria 22.222.222-2, solicitante 44.444.444-4. A literal because the encoder
+// is core-test-internal (`encodeOk7`).
 const LISTADO =
-  '//OK[0,0,0,0,0,0,0,0,0,0,0,0,19,0,0,0,0,0,0,0,0,0,0,0,0,0,18,17,13,0,0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,0,0,0,0,0,15,14,13,12,"BUxWO",11,"Cpisc",11,0,"qYrH",11,0,0,1,10,0,0,0,0,0,9,0,0,0,0,0,0,8,7,6,0,0,5,0,0,0,0,0,0,4,1,3,0,0,0,2,1,["cl.sii.sdi.ctr.crep.to.ResponseTo/1","cl.sii.sdi.ctr.crep.to.enums.CodErrorEnum/1","java.util.ArrayList/1","cl.sii.sdi.ctr.crep.to.CedulaPapelTo/1","1","4","2","cl.sii.sdi.ctr.crep.to.enums.EstadoCedulaPapelEnum/1","05/03/2024","cl.sii.sdi.ctr.crep.to.enums.OrigenEnum/1","java.lang.Long/1","100000000001","cl.sii.sdi.ctr.crep.to.ContribuyenteTo/1","FICTICIO","AJENO","SOLICITANTE","Uno","SINTETICA","Usuaria"],0,7]';
+  '//OK[0,0,0,0,0,0,0,"BUxWO",11,0,0,0,0,19,0,0,0,0,0,0,0,0,0,7,0,0,0,18,17,13,0,0,0,0,0,0,0,0,"Cpisc",11,0,0,0,0,16,0,0,0,0,0,0,0,0,0,6,0,0,0,15,14,13,12,"BUxWO",11,"Cpisc",11,0,"qYrH",11,0,0,1,10,0,0,0,0,0,9,0,0,0,0,0,0,8,7,6,0,0,5,0,0,0,0,0,0,4,1,3,0,0,0,2,1,["cl.sii.sdi.ctr.crep.to.ResponseTo/1","cl.sii.sdi.ctr.crep.to.enums.CodErrorEnum/1","java.util.ArrayList/1","cl.sii.sdi.ctr.crep.to.CedulaPapelTo/1","1","4","2","cl.sii.sdi.ctr.crep.to.enums.EstadoCedulaPapelEnum/1","05/03/2024","cl.sii.sdi.ctr.crep.to.enums.OrigenEnum/1","java.lang.Long/1","100000000001","cl.sii.sdi.ctr.crep.to.ContribuyenteTo/1","FICTICIO","AJENO","SOLICITANTE","Uno","SINTETICA","Usuaria"],0,7]';
 const PDF = new TextEncoder().encode('%PDF-1.4 sintetico');
 
 function makeRuntime(): Runtime {

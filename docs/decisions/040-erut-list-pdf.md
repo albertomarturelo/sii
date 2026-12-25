@@ -92,7 +92,9 @@ cédulas, the user needs to know whose each one is, and `erut list` did not say 
 - Each cédula gains `usuarioNombre` and `usuarioRut`, both `string | null`. They can be a third
   party's: the user asked for them knowingly, and the CLI help and the MCP description say so.
 - The name joins the three fields SII's table joins, as sent: SII upper-cases it, we do not. The RUT
-  has `rut`'s format. What SII does not send, or a RUT that fails Mod-11, is `null`, never an error.
+  has `rut`'s format. What SII does not send, a RUT that fails Mod-11, or a name whose own object
+  carries another RUT is `null`, never an error.
 - `erut pdf`, the audit and the error messages carry neither. The solicitante stays dropped.
-- Rejected: an opt-in flag. The person is part of what a cédula is, and a list without it cannot
-  answer « which one is mine ».
+- **No opt-in, an exception to CONVENTIONS « PII hygiene »** (an explicit opt-in name for the user's
+  own PII), confirmed by the owner: the person is part of what a cédula is, and a list without it
+  cannot answer « which one is mine ». The exposure stays declared in the help and the MCP tool.

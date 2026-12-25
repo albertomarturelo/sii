@@ -83,10 +83,12 @@ permutation `9D1FF95D59B8E21374326B2209363963`); a missing part is painted as an
 | 16 | String | first: nombres | ✓ |
 | 2 | String | second: apellido paterno | ✓ |
 | 1 | String | third: apellido materno | ✓ |
-| 6, 21 | String, Long | DV and RUT of the same person | not read: equal to fields 11 and 30 |
+| 6, 21 | String, Long | DV and RUT of the same person | check only: must equal fields 11 and 30 |
 
-Confirmed on a live listing (2026-12-24; shapes and booleans only): the three hold the name, and 6
-and 21 equal 11 and 30. We return the name as sent, without SII's upper-casing.
+On a live listing (2026-12-24; shapes and booleans only) the three were filled with text, and 6 and 21
+equalled 11 and 30. Which apellido is which rests on the renderer's order, not on that read. We return
+the name as sent, without SII's upper-casing, and only when 6 and 21 match: the codec does not notice
+text fields that swap places.
 
 - `EstadoCedulaPapelEnum`: `0` `VIGENTE`, `1` `CONTRIBUYENTE_INVALIDO` (« INVALIDADA POR
   CONTRIBUYENTE »), `2` `SII_INVALIDO` (« INVALIDADA POR SII »).

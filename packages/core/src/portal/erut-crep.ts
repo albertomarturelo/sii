@@ -61,9 +61,10 @@ const CEDULA = {
   serie: 30,
   usuario: 33,
 } as const;
-/** `ContribuyenteTo` fields (0-based) that make the name, in the order SII's table joins them:
- *  nombres, apellido paterno, apellido materno (its renderer `Pz`; confirmed live 2026-12-24). */
-const NOMBRE = [15, 1, 0] as const;
+/** `ContribuyenteTo` fields (0-based). `nombre`: the parts of the name, in the order SII's table
+ *  joins them (its renderer `Pz`), read as nombres, apellido paterno, apellido materno. A live read
+ *  (2026-12-24) showed the three filled, and `dv` / `rut` equal to the row's own usuario fields. */
+const PERSONA = { nombre: [15, 1, 0], dv: 5, rut: 20 } as const;
 
 export type EstadoCedula = 'vigente' | 'invalidada_por_contribuyente' | 'invalidada_por_sii';
 /** `EstadoCedulaPapelEnum` and `OrigenEnum`, by ordinal (from the compiled client). */
@@ -85,7 +86,7 @@ export interface CedulaErut {
   /** SII offers the PDF of a vigente cédula only. */
   readonly descargable: boolean;
   /** « Nombre usuario de cédula »: who may use this cédula, as SII writes it. Can be a third party's
-   *  name. Null when SII sends none. */
+   *  name. Null when SII sends none, or when its RUT is not the row's usuario. */
   readonly usuarioNombre: string | null;
   /** That person's RUT, `<body>-<DV>`. Null when SII sends none, or one that fails Mod-11. */
   readonly usuarioRut: string | null;
@@ -124,21 +125,30 @@ function listadoParams(rut: Rut): Gwt7Param[] {
   ];
 }
 
-/** The usuario de la cédula. Whatever is missing reads as null and never fails the row: a changed
- *  layout already fails in the codec, and this person is not what a listing or a PDF depends on. */
+/** The number of a `java.lang.Long`; null when absent or unreadable. */
+function longOf(v: Gwt7Value | undefined): number | null {
+  const token = isNode(v) && v.cls === CLS.long ? v.values[0] : null;
+  return typeof token === 'string' ? gwtLongValue(token) : null;
+}
+
+/** The usuario de la cédula. Whatever is missing or does not check out reads as null and never fails
+ *  the row: neither a listing nor a PDF depends on this person.
+ *  A name has no shape to check, and the codec only notices a layout whose shape changed, not text
+ *  fields that swapped places. So the name counts only when the DV and RUT read from the same object
+ *  are the row's usuario: the wrong name must never stand next to a RUT. */
 function usuarioOf(f: readonly Gwt7Value[]): Pick<CedulaErut, 'usuarioNombre' | 'usuarioRut'> {
-  const usuario = f[CEDULA.usuario];
-  const nombre =
-    isNode(usuario) && usuario.cls === CLS.contribuyente
-      ? NOMBRE.map((k) => usuario.values[k])
-          .filter((s): s is string => typeof s === 'string' && s.trim() !== '')
-          .join(' ')
-          .trim()
-      : '';
-  const long = f[CEDULA.usuarioRut];
-  const token = isNode(long) && long.cls === CLS.long ? long.values[0] : null;
-  const body = typeof token === 'string' ? gwtLongValue(token) : null;
+  const body = longOf(f[CEDULA.usuarioRut]);
   const dv = f[CEDULA.usuarioDv];
+  const usuario = f[CEDULA.usuario];
+  const persona = isNode(usuario) && usuario.cls === CLS.contribuyente ? usuario.values : [];
+  const esElUsuario = longOf(persona[PERSONA.rut]) === body && persona[PERSONA.dv] === dv;
+  const nombre = esElUsuario
+    ? PERSONA.nombre
+        .map((k) => persona[k])
+        .filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+        .join(' ')
+        .trim()
+    : '';
   // `tryParse`: the error of `parse` quotes its input.
   const rut = body && typeof dv === 'string' ? Rut.tryParse(`${body}-${dv}`) : null;
   return { usuarioNombre: nombre || null, usuarioRut: rut?.canonical ?? null };
