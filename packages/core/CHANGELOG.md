@@ -4,6 +4,15 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.31.0 — 2026-12-25
+
+### Added
+
+- **`CedulaErut.usuarioNombre` / `usuarioRut`** (#346, ADR-040 amendment), both `string | null`: who
+  may use each cédula of `erutList`. The name keeps SII's casing and is returned only when the RUT
+  inside the same object is the row's usuario; the RUT is canonical and Mod-11-checked. Anything
+  else is `null`, never an error. Never in the audit; `erutPdf` is unchanged.
+
 ## 0.30.0 — 2026-12-24
 
 ### Added
