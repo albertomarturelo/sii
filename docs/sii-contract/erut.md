@@ -63,15 +63,30 @@ SII's table renderer or its PDF form uses are named:
 | --- | --- | --- | --- |
 | 7 | String | DV of the contribuyente | ✓ PDF field `d` |
 | 10 | String | DV of the solicitante | drop |
-| 11 | String | DV of the usuario de la cédula | drop |
+| 11 | String | DV of the usuario de la cédula | ✓ `usuarioRut` |
 | 12 | `EstadoCedulaPapelEnum` | « Estado » | ✓ |
 | 18 | String, `DD/MM/YYYY` | « Fecha de emisión » | ✓ |
 | 24 | `OrigenEnum` | « Tipo de Documento » | ✓ PDF field `o` |
 | 27 | Long | RUT of the contribuyente | ✓ PDF field `r` |
 | 29 | Long | « Rut solicitante » | drop |
-| 30 | Long | RUT of the usuario de la cédula | drop |
+| 30 | Long | « Rut usuario de cédula » | ✓ `usuarioRut` |
 | 31 | String | « N° de serie » | ✓ PDF field `s` |
-| 34 | `ContribuyenteTo` | « Nombre usuario de cédula » | drop (a third party's name) |
+| 32 | `ContribuyenteTo` | the solicitante | drop (a third party) |
+| 34 | `ContribuyenteTo` | « Nombre usuario de cédula » | ✓ `usuarioNombre`, its name fields only |
+
+**`ContribuyenteTo`**, 28 fields. The usuario's name is in three of them. SII's table joins them in
+this order with a space, trims the result and upper-cases it (`Pz`, and the null-safe getter `vd`, in
+permutation `9D1FF95D59B8E21374326B2209363963`); a missing part is painted as an empty text:
+
+| position | type | meaning (from the renderer's order) | read |
+| --- | --- | --- | --- |
+| 16 | String | first: nombres | ✓ |
+| 2 | String | second: apellido paterno | ✓ |
+| 1 | String | third: apellido materno | ✓ |
+| 6, 21 | String, Long | DV and RUT of the same person | not read: equal to fields 11 and 30 |
+
+Confirmed on a live listing (2026-12-24; shapes and booleans only): the three hold the name, and 6
+and 21 equal 11 and 30. We return the name as sent, without SII's upper-casing.
 
 - `EstadoCedulaPapelEnum`: `0` `VIGENTE`, `1` `CONTRIBUYENTE_INVALIDO` (« INVALIDADA POR
   CONTRIBUYENTE »), `2` `SII_INVALIDO` (« INVALIDADA POR SII »).
@@ -131,4 +146,5 @@ That parameter and the file name hold the serie, so neither goes to the audit lo
 - [ ] A persona natural's session, and a representada's cédula.
 - [ ] A real empty listing, an invalidated cédula, and a `COMPROBANTE` row: their shape comes from
       SII's renderer, and a mismatch is an error.
+- [ ] A cédula without usuario, and a usuario's name with an accent or a missing apellido.
 - [ ] What `pdfGen` answers for a real serie that is no longer vigente.

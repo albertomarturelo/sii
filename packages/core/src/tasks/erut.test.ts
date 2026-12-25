@@ -10,7 +10,15 @@ import {
 import { writeSession } from '../auth/index.js';
 import { ErutError, NotAuthenticatedError, SessionExpiredError } from '../errors/index.js';
 import { initOperateState, setOperatingRut } from '../identity/index.js';
-import { cedula, crepText, listado, PDF, TERCERO } from '../portal/__fixtures__/crep.js';
+import {
+  cedula,
+  crepText,
+  listado,
+  OTRO_USUARIO,
+  PDF,
+  SOLICITANTE,
+  USUARIA,
+} from '../portal/__fixtures__/crep.js';
 import { ERUT_READ_LAYOUT, ERUT_WRITE_LAYOUT } from '../portal/erut-schema.js';
 import { clearGwtPermutations, Gwt7Codec, type Gwt7Node } from '../portal/gwt.js';
 import type { BinaryRequest, Runtime } from '../seams/index.js';
@@ -73,16 +81,19 @@ async function seed(rt: Runtime): Promise<void> {
 }
 
 const audits = (rt: Runtime) => (rt.audit as RecordingAuditSink).entries;
+// Three series: two usuarios, and one cédula without.
 const VARIAS = listado([
   cedula(),
-  cedula({ serie: '100000000002', estado: 1, fecha: '01/02/2023' }),
-  cedula({ serie: '100000000003', estado: 2, origen: 0, fecha: null }),
+  cedula({ serie: '100000000002', estado: 1, fecha: '01/02/2023', usuario: OTRO_USUARIO }),
+  cedula({ serie: '100000000003', estado: 2, origen: 0, fecha: null, usuario: null }),
 ]);
+/** Any trace of a person: the names and RUT bodies of both usuarios and of the solicitante. */
+const PERSONA = /SINTETICA|Usuaria|INVENTADO|AJENO|22222222|33333333|44444444/;
 
 afterEach(() => clearGwtPermutations());
 
 describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
-  it('con-datos: every cédula with its estado, and no third-party data', async () => {
+  it('con-datos: every cédula with its estado and its own usuario, never the solicitante', async () => {
     const { rt } = makeRuntime(VARIAS);
     await seed(rt);
     const r = await erutList(rt);
@@ -95,6 +106,8 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
           origen: 'CEDULA',
           fechaEmision: '2024-03-05',
           descargable: true,
+          usuarioNombre: 'Usuaria SINTETICA Uno',
+          usuarioRut: '22222222-2',
         },
         {
           serie: '100000000002',
@@ -102,6 +115,8 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
           origen: 'CEDULA',
           fechaEmision: '2023-02-01',
           descargable: false,
+          usuarioNombre: 'OTRO USUARIO INVENTADO',
+          usuarioRut: '33333333-3',
         },
         {
           serie: '100000000003',
@@ -109,11 +124,37 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
           origen: 'COMPROBANTE',
           fechaEmision: null,
           descargable: false,
+          usuarioNombre: null,
+          usuarioRut: null,
         },
       ],
     });
-    expect(JSON.stringify(r)).not.toContain(TERCERO.nombre);
-    expect(JSON.stringify(r)).not.toContain(String(TERCERO.rut));
+    for (const v of Object.values(SOLICITANTE).filter((x) => x !== SOLICITANTE.dv)) {
+      expect(JSON.stringify(r)).not.toContain(String(v));
+    }
+  });
+
+  it.each([
+    ['no apellido materno', { ...USUARIA, materno: null }, 'Usuaria SINTETICA', '22222222-2'],
+    ['a blank name', { rut: 22222222, dv: '2', nombres: ' ' }, null, '22222222-2'],
+    ['no RUT', { ...USUARIA, rut: null }, 'Usuaria SINTETICA Uno', null],
+    ['no DV', { ...USUARIA, dv: null }, 'Usuaria SINTETICA Uno', null],
+    ['a DV that fails Mod-11', { ...USUARIA, dv: '9' }, 'Usuaria SINTETICA Uno', null],
+  ])('a usuario with %s is null in that part, never an error', async (_w, usuario, nombre, rut) => {
+    const { rt } = makeRuntime(listado([cedula({ usuario })]));
+    await seed(rt);
+    const [c] = (await erutList(rt)).cedulas;
+    expect(c).toMatchObject({ usuarioNombre: nombre, usuarioRut: rut });
+  });
+
+  it('audits no person: neither name nor RUT', async () => {
+    const { rt } = makeRuntime(VARIAS);
+    await seed(rt);
+    await erutList(rt);
+    expect(audits(rt)).toEqual([
+      expect.objectContaining({ action: 'erut_list', result: 'ok', count: 3, vigentes: 1 }),
+    ]);
+    expect(JSON.stringify(audits(rt))).not.toMatch(PERSONA);
   });
 
   it("asks only for the principal's own RUT, through the read method", async () => {
@@ -160,7 +201,8 @@ describe('erutList (ADR-040; fakes, synthetic data, no SII)', () => {
     const e = await erutList(rt).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ErutError);
     expect((e as Error).message).toContain('el listado de e-RUT');
-    expect((e as Error).message).not.toMatch(/\d{7}|SINTETICA|\.\.\/x/);
+    expect((e as Error).message).not.toMatch(/\d{7}|\.\.\/x/);
+    expect((e as Error).message).not.toMatch(PERSONA);
   });
 
   it("surfaces SII's own refusal verbatim", async () => {
@@ -232,6 +274,7 @@ describe('erutPdf (ADR-040)', () => {
       vigentes: 1,
     });
     expect(JSON.stringify(audits(rt))).not.toMatch(/10000000000|\/tmp/);
+    expect(JSON.stringify(audits(rt))).not.toMatch(PERSONA);
   });
 
   it.each([
@@ -243,9 +286,13 @@ describe('erutPdf (ADR-040)', () => {
   ])('refuses locally, before pdfGen: %s', async (_what, filas, serie, message) => {
     const { rt, calls } = makeRuntime(listado(filas));
     await seed(rt);
-    await expect(
-      erutPdf(rt, { directorio: DIR, ...(serie === undefined ? {} : { serie }) }),
-    ).rejects.toThrow(message);
+    const e = await erutPdf(rt, {
+      directorio: DIR,
+      ...(serie === undefined ? {} : { serie }),
+    }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ErutError);
+    expect((e as Error).message).toMatch(message);
+    expect((e as Error).message).not.toMatch(PERSONA);
     expect(calls.pdfs).toEqual([]);
   });
 

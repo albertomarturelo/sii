@@ -27,8 +27,9 @@ export function registerErut(program: Command, runtime: Runtime, open: FileOpene
     .command('list')
     .description(
       'Session-keyed (titular de la sesión; para una empresa, inicia sesión como ella). Lista ' +
-        'las e-RUT que registra el SII, con serie, estado (vigente o invalidada, y por quién) y ' +
-        'fecha de emisión. Solo lectura: no solicita ni invalida ninguna.',
+        'las e-RUT que registra el SII, con serie, estado (vigente o invalidada, y por quién), ' +
+        'fecha de emisión y la persona que puede usarla (nombre y RUT: datos personales, que ' +
+        'pueden ser de un tercero). Solo lectura: no solicita ni invalida ninguna.',
     )
     .action(async () => {
       const r = await erutList(runtime);
@@ -42,6 +43,8 @@ export function registerErut(program: Command, runtime: Runtime, open: FileOpene
           out(
             `  serie=${c.serie}  ${ESTADO[c.estado]}  emitida=${c.fechaEmision ?? '—'}  ${c.origen}`,
           );
+          const rut = c.usuarioRut === null ? '—' : fmtRut(c.usuarioRut);
+          out(`    usuario: ${c.usuarioNombre ?? '—'}  RUT ${rut}`);
         }
       });
     });

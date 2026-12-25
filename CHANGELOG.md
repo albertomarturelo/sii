@@ -23,6 +23,10 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- **Added:** `erut list` / `erut_list` / `erutList` say who may use each cédula: `usuarioNombre` and
+  `usuarioRut`, `null` when SII sends none (ADR-040 amendment). It is personal data and can be a
+  third party's; it never goes to the audit log.
+
 ## 0.30.0 — 2026-12-24 — La cédula
 
 A minor release: your e-RUT (cédula RUT electrónica), listed, downloaded and opened.

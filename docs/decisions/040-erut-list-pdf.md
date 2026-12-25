@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-12-24 (#342, #343)
+Accepted — 2026-12-24 (#342, #343; amended 2026-12-25: `erut list` names the usuario de la cédula)
 
 ## Context
 
@@ -47,8 +47,9 @@ surface reads it. The spike of 2026-12-24 (`sii-contract/erut.md`) located it:
 - **Output (ADR-022):** `erut pdf` returns `{ rut, serie, origen, fechaEmision, path, archivo,
   bytes, contentType }`, never the bytes. File `erut-<rut>-<serie>.pdf`, mode `0600`, in
   `documentosDir()` unless `--out` / `directorio` says otherwise.
-- **Curated, no `raw`.** The names, the RUTs of the solicitante and of the usuario, and the address
-  are dropped: they can belong to third parties, and the PDF already carries what the user needs.
+- **Curated, no `raw`.** The solicitante (name and RUT) and the address are dropped: they can belong
+  to third parties, and the PDF already carries what the user needs. The usuario de la cédula was
+  dropped too, until the amendment below.
   The CLI help and the MCP description say that the file holds personal data and that its content is
   not returned. The audit records the RUT, the estado counts and the result: no serie, no path.
 - **Transport:** the listing through `requestText` and the protocol 7 codec of `portal/gwt.ts`, the
@@ -81,3 +82,17 @@ surface reads it. The spike of 2026-12-24 (`sii-contract/erut.md`) located it:
   and need a test for it.
 - Not observed yet: a persona natural, a representada, a `COMPROBANTE` row, an empty listing from
   SII, and an invalidated cédula: that `getDuplicadosCedulas` returns those rests on SII's renderer. A mismatch is an error, not a guess.
+
+## Amendment (2026-12-25): `erut list` names the usuario de la cédula
+
+Supermarkets and restaurants must check the e-RUT's bearer against their cédula de identidad and
+write that person's RUT on the factura (Res. Ex. SII 121 of 2024, resolutivo 4°). With several
+cédulas, the user needs to know whose each one is, and `erut list` did not say it.
+
+- Each cédula gains `usuarioNombre` and `usuarioRut`, both `string | null`. They can be a third
+  party's: the user asked for them knowingly, and the CLI help and the MCP description say so.
+- The name joins the three fields SII's table joins, as sent: SII upper-cases it, we do not. The RUT
+  has `rut`'s format. What SII does not send, or a RUT that fails Mod-11, is `null`, never an error.
+- `erut pdf`, the audit and the error messages carry neither. The solicitante stays dropped.
+- Rejected: an opt-in flag. The person is part of what a cédula is, and a list without it cannot
+  answer « which one is mine ».

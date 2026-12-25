@@ -496,7 +496,7 @@ VENTAS no tiene secciones.
 | `sii whoami [--atributos]` | Razón social/nombre + correo de la cuenta autenticada, y lo que el SII registra de ella: el régimen tributario con el nombre que le da el SII (p. ej. Pro Pyme General), inicio de actividades, desde cuándo debe F29, si es segunda categoría y el día de vencimiento del F29. Lo que el SII no dice sale como desconocido, nunca supuesto |
 | `sii profile` | Tus direcciones registradas en el SII (casa matriz y sucursales) y tus actividades económicas (código, giro, categoría, IVA, inicio y término). Expone tu domicilio |
 | `sii bienes-raices list` | Predios por los que pagas contribuciones (Mi SII) y sus cuotas por pagar: vencidas, vigentes, vencimiento y total |
-| `sii erut list` | Tus e-RUT (cédula RUT electrónica) registradas en el SII: serie, estado (vigente o invalidada, y por quién) y fecha de emisión |
+| `sii erut list` | Tus e-RUT (cédula RUT electrónica) registradas en el SII: serie, estado (vigente o invalidada, y por quién), fecha de emisión y la persona que puede usarla (nombre y RUT: datos personales) |
 | `sii erut pdf [--serie <n>] [--out <dir>] [--open]` | Descarga el PDF de una e-RUT vigente; `--open` lo abre en el visor del sistema. El archivo contiene datos personales |
 | `sii alertas [--fuentes f22,f29,peticiones,bienes_raices] [--desde <fecha>]` | Lo que el SII tiene pendiente contigo y no te avisa (F22, F29, peticiones, contribuciones), con `id` estable; ~20 consultas al SII |
 

@@ -9,8 +9,44 @@ const TO = 'cl.sii.sdi.ctr.crep.to.';
 const node = (cls: string, values: Gwt7Value[]): Gwt7Node => ({ cls, values });
 const long = (n: number): Gwt7Node => node('java.lang.Long', [gwtLongToken(n)]);
 
-/** Third-party data a row carries and the reader must never surface. */
-export const TERCERO = { nombre: 'USUARIA SINTETICA', rut: 22222222 } as const;
+export interface PersonaCrep {
+  readonly nombres?: string | null;
+  readonly paterno?: string | null;
+  readonly materno?: string | null;
+  readonly rut?: number | null;
+  readonly dv?: string | null;
+}
+/** Two usuarios de la cédula. The mixed case is on purpose: the reader must not change it. */
+export const USUARIA = {
+  nombres: 'Usuaria',
+  paterno: 'SINTETICA',
+  materno: 'Uno',
+  rut: 22222222,
+  dv: '2',
+} as const;
+export const OTRO_USUARIO = {
+  nombres: 'OTRO',
+  paterno: 'USUARIO',
+  materno: 'INVENTADO',
+  rut: 33333333,
+  dv: '3',
+} as const;
+/** The solicitante: third-party data a row carries and the reader must never surface. */
+export const SOLICITANTE = {
+  nombres: 'SOLICITANTE',
+  paterno: 'AJENO',
+  materno: 'FICTICIO',
+  rut: 44444444,
+  dv: '4',
+} as const;
+
+function contribuyente(p: PersonaCrep): Gwt7Node {
+  const v: Gwt7Value[] = [...ERUT_READ_LAYOUT[`${TO}ContribuyenteTo`]!].map(() => null);
+  v[0] = p.materno ?? null;
+  v[1] = p.paterno ?? null;
+  v[15] = p.nombres ?? null;
+  return node(`${TO}ContribuyenteTo`, v);
+}
 
 export interface FilaCrep {
   readonly serie?: string | null;
@@ -19,21 +55,27 @@ export interface FilaCrep {
   readonly fecha?: string | null;
   readonly rut?: number;
   readonly dv?: string;
+  /** The usuario de la cédula; null when SII sends none. */
+  readonly usuario?: PersonaCrep | null;
 }
 
 export function cedula(f: FilaCrep = {}): Gwt7Node {
   const v: Gwt7Value[] = [...ERUT_READ_LAYOUT[`${TO}CedulaPapelTo`]!].map((op) =>
     op === 'i' ? 0 : null,
   );
+  const usuario = f.usuario === undefined ? USUARIA : f.usuario;
   v[6] = f.dv ?? '0';
+  v[9] = SOLICITANTE.dv;
+  v[10] = usuario?.dv ?? null;
   v[11] = node(`${TO}enums.EstadoCedulaPapelEnum`, [f.estado ?? 0]);
   v[17] = f.fecha === undefined ? '05/03/2024' : f.fecha;
   v[23] = node(`${TO}enums.OrigenEnum`, [f.origen ?? 1]);
   v[26] = long(f.rut ?? 20000042);
-  v[28] = long(TERCERO.rut);
-  v[29] = long(TERCERO.rut);
+  v[28] = long(SOLICITANTE.rut);
+  v[29] = usuario?.rut == null ? null : long(usuario.rut);
   v[30] = f.serie === undefined ? '100000000001' : f.serie;
-  v[33] = node(`${TO}ContribuyenteTo`, [TERCERO.nombre]);
+  v[31] = contribuyente(SOLICITANTE);
+  v[33] = usuario === null ? null : contribuyente(usuario);
   return node(`${TO}CedulaPapelTo`, v);
 }
 

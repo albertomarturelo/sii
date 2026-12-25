@@ -2,7 +2,8 @@
 // estado, and download one. SESSION-KEYED (ADR-005): no `--rut`, and a representing pointer is
 // refused up front. Both prove the session FIRST, by reading the principal's identity from Mi SII,
 // and send only that RUT.
-// The audit records the RUT and the estado counts: never a serie or a path (ADR-006).
+// The audit records the RUT and the estado counts: never a serie, a path, or the usuario de la
+// cédula, who can be a third party (ADR-006).
 import { assertOperatingSelf, readPrincipalIdentity, withSession } from '../auth/index.js';
 import { recordAudit } from '../audit/index.js';
 import { DEFAULT_SETTINGS } from '../config/index.js';

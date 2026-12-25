@@ -21,6 +21,7 @@ describe('erut tools (in-memory client, fake runtime, no SII)', () => {
     const client = await connect(runtime());
     const tools = (await client.listTools()).tools.filter((t) => t.name.startsWith('erut_'));
     expect(tools.map((t) => t.name).sort()).toEqual(['erut_list', 'erut_pdf']);
+    expect(tools.find((t) => t.name === 'erut_list')!.description).toContain('datos personales');
     const pdf = tools.find((t) => t.name === 'erut_pdf')!;
     expect(pdf.description).toContain('nunca su contenido');
     expect(Object.keys(pdf.inputSchema.properties ?? {}).sort()).toEqual(['directorio', 'serie']);
