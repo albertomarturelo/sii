@@ -6,11 +6,11 @@
 // also issues and invalidates cédulas; those methods are never named here.
 //
 // The caller proves the session and passes the PRINCIPAL's RUT (tasks/erut.ts). A row carries third
-// parties' names and RUTs (solicitante, usuario de la cédula): they are never read, and no error
-// message carries a value from the answer.
+// parties' names and RUTs: the usuario de la cédula is returned (ADR-040 amendment), the solicitante
+// is never read, and no error message carries a value from the answer.
 import { HOSTS } from '../config/index.js';
 import { ErutError } from '../errors/index.js';
-import type { Rut } from '../rut/index.js';
+import { Rut } from '../rut/index.js';
 import type { PortalSession } from '../seams/index.js';
 import { ERUT_READ_LAYOUT, ERUT_WRITE_LAYOUT } from './erut-schema.js';
 import { gwtLongToken, gwtLongValue } from './f29-presentada.js';
@@ -40,6 +40,7 @@ const CLS = {
   representante: `${TO}RepresentanteSociedadTo`,
   response: `${TO}ResponseTo`,
   cedula: `${TO}CedulaPapelTo`,
+  contribuyente: `${TO}ContribuyenteTo`,
   codError: `${TO}enums.CodErrorEnum`,
   estado: `${TO}enums.EstadoCedulaPapelEnum`,
   origen: `${TO}enums.OrigenEnum`,
@@ -49,7 +50,21 @@ const RESPONSE = { codigo: 0, textos: [1, 2], datos: 3 } as const;
 /** `CodErrorEnum` ordinal of NO_ERROR (1 BUSSINESS_ERROR, 2 APP_ERROR). */
 const NO_ERROR = 0;
 /** `CedulaPapelTo` fields this reader takes (0-based), named from SII's table renderer. */
-const CEDULA = { dv: 6, estado: 11, fechaEmision: 17, origen: 23, rut: 26, serie: 30 } as const;
+const CEDULA = {
+  dv: 6,
+  usuarioDv: 10,
+  estado: 11,
+  fechaEmision: 17,
+  origen: 23,
+  rut: 26,
+  usuarioRut: 29,
+  serie: 30,
+  usuario: 33,
+} as const;
+/** `ContribuyenteTo` fields (0-based). `nombre`: the parts of the name, in the order SII's table
+ *  joins them (its renderer `Pz`), read as nombres, apellido paterno, apellido materno. A live read
+ *  (2026-12-24) showed the three filled, and `dv` / `rut` equal to the row's own usuario fields. */
+const PERSONA = { nombre: [15, 1, 0], dv: 5, rut: 20 } as const;
 
 export type EstadoCedula = 'vigente' | 'invalidada_por_contribuyente' | 'invalidada_por_sii';
 /** `EstadoCedulaPapelEnum` and `OrigenEnum`, by ordinal (from the compiled client). */
@@ -70,6 +85,11 @@ export interface CedulaErut {
   readonly fechaEmision: string | null;
   /** SII offers the PDF of a vigente cédula only. */
   readonly descargable: boolean;
+  /** « Nombre usuario de cédula »: who may use this cédula, as SII writes it. Can be a third party's
+   *  name. Null when SII sends none, or when its RUT is not the row's usuario. */
+  readonly usuarioNombre: string | null;
+  /** That person's RUT, `<body>-<DV>`. Null when SII sends none, or one that fails Mod-11. */
+  readonly usuarioRut: string | null;
 }
 
 const ROTO = 'No se pudo interpretar el listado de e-RUT de SII (scraper roto)';
@@ -105,6 +125,35 @@ function listadoParams(rut: Rut): Gwt7Param[] {
   ];
 }
 
+/** The number of a `java.lang.Long`; null when absent or unreadable. */
+function longOf(v: Gwt7Value | undefined): number | null {
+  const token = isNode(v) && v.cls === CLS.long ? v.values[0] : null;
+  return typeof token === 'string' ? gwtLongValue(token) : null;
+}
+
+/** The usuario de la cédula. Whatever is missing or does not check out reads as null and never fails
+ *  the row: neither a listing nor a PDF depends on this person.
+ *  A name has no shape to check, and the codec only notices a layout whose shape changed, not text
+ *  fields that swapped places. So the name counts only when the DV and RUT read from the same object
+ *  are the row's usuario: the wrong name must never stand next to a RUT. */
+function usuarioOf(f: readonly Gwt7Value[]): Pick<CedulaErut, 'usuarioNombre' | 'usuarioRut'> {
+  const body = longOf(f[CEDULA.usuarioRut]);
+  const dv = f[CEDULA.usuarioDv];
+  const usuario = f[CEDULA.usuario];
+  const persona = isNode(usuario) && usuario.cls === CLS.contribuyente ? usuario.values : [];
+  const esElUsuario = longOf(persona[PERSONA.rut]) === body && persona[PERSONA.dv] === dv;
+  const nombre = esElUsuario
+    ? PERSONA.nombre
+        .map((k) => persona[k])
+        .filter((s): s is string => typeof s === 'string' && s.trim() !== '')
+        .join(' ')
+        .trim()
+    : '';
+  // `tryParse`: the error of `parse` quotes its input.
+  const rut = body && typeof dv === 'string' ? Rut.tryParse(`${body}-${dv}`) : null;
+  return { usuarioNombre: nombre || null, usuarioRut: rut?.canonical ?? null };
+}
+
 function cedulaOf(v: Gwt7Value, rut: Rut): CedulaErut {
   const f = nodeOf(v, CLS.cedula, 'una fila no es una cédula').values;
   // The row must be the principal's own: anything else is never shown.
@@ -127,6 +176,7 @@ function cedulaOf(v: Gwt7Value, rut: Rut): CedulaErut {
     origen: enumOf(f[CEDULA.origen], CLS.origen, ORIGENES, 'el origen de una cédula'),
     fechaEmision: dmy === null ? null : `${dmy[3]}-${dmy[2]}-${dmy[1]}`,
     descargable: estado === 'vigente',
+    ...usuarioOf(f),
   };
 }
 

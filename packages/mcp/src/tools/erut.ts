@@ -15,8 +15,11 @@ export function registerErutTools(server: McpServer, runtime: Runtime): void {
       description:
         'Session-keyed: las del titular de la sesión (para una empresa, auth_logout y auth_login ' +
         'como ella). Lista las e-RUT (cédula RUT electrónica) que registra el SII: serie, estado ' +
-        '(vigente, invalidada_por_contribuyente o invalidada_por_sii), origen, fecha de emisión ' +
-        'y si se puede descargar. Una lista vacía significa que no hay ninguna emitida. Sólo ' +
+        '(vigente, invalidada_por_contribuyente o invalidada_por_sii), origen, fecha de emisión, ' +
+        'si se puede descargar y la persona que puede usarla (usuarioNombre y usuarioRut: datos ' +
+        'personales, que pueden ser de un tercero). null en uno de ellos significa que el SII no ' +
+        'lo trae o que lo que trae no es válido (p. ej. un RUT con DV incorrecto), no que la ' +
+        'e-RUT no tenga usuario. Una lista vacía significa que no hay ninguna emitida. Sólo ' +
         'lectura: no solicita ni invalida e-RUT.',
       annotations: { readOnlyHint: true },
     },
