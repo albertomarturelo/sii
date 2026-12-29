@@ -148,7 +148,7 @@ it is a `validation` error. The JSON names the section read in `seccion`.
 
 **Session-keyed** surfaces (F29, F22, BTE, `erut`, `whoami`, `alertas`) always read the logged-in account itself.
 They take no `--rut` and refuse while `operate` points at an empresa. **Body-RUT** surfaces (RCV,
-peticiones) accept `--rut` for a represented empresa.
+`peticiones list`) accept `--rut` for a represented empresa.
 
 **Commands you must NOT run**, even though the CLI has them: `sii bte emit`,
 `sii dte borrador save|delete`, `sii auth unblock`, and any command that changes state at SII

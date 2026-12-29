@@ -14,7 +14,8 @@ import {
   buildPeticionesRequest,
   decodeGwtResponse,
   isNode,
-  isPolicyError,
+  isGwtPolicyRefusal,
+  policyFromPermutation,
 } from './gwt.js';
 import type { GwtNode, GwtValue } from './gwt.js';
 import { HOSTS } from '../config/index.js';
@@ -27,7 +28,8 @@ const NOCACHE_URL = `${HOSTS.sispad}/sispadinternet.nocache.js`;
 
 /** One SISPAD service. Each has its own serialization policy, so its own working hash. */
 interface SispadService {
-  readonly endpoint: string;
+  /** Its path under the module base, which is also its name in the permutation. */
+  readonly entryPoint: string;
   /** The working policy strong-name: starts at the last-known-good one, validated by the server
    *  and rotated on SII recompile → self-healed at runtime (see `callWithHealing`). Module-scoped,
    *  because it is global to the SII deploy. */
@@ -35,12 +37,12 @@ interface SispadService {
 }
 // Observed 2026-07-03.
 const PETICION: SispadService = {
-  endpoint: `${HOSTS.sispad}/peticion`,
+  entryPoint: 'peticion',
   hash: '598C9D524B940C07227C7D58BBBBDDFC',
 };
 // Observed 2026-12-28.
 const MATERIA: SispadService = {
-  endpoint: `${HOSTS.sispad}/materia`,
+  entryPoint: 'materia',
   hash: '0BEB614338A02B77ADB5DA2E040CCD3B',
 };
 // The GWT UI conversation id — NOT validated by the server (auth is by cookie + rut, ADR-020),
@@ -213,52 +215,39 @@ export async function fetchMaterias(session: PortalSession): Promise<MateriasRes
   return { materias };
 }
 
-async function callOnce(session: PortalSession, endpoint: string, body: string): Promise<GwtValue> {
-  const resp = await session.requestText(endpoint, { method: 'POST', headers: GWT_HEADERS, body });
-  return decodeGwtResponse(resp.body);
-}
-
+/** POST one read and decode it. When SISPAD refuses it, the service's policy is re-read from the
+ *  live permutation: a NEW one means the hash rotated, and the read is sent once more with it. The
+ *  same one means SII failed for another reason, so its message goes out and nothing is resent. */
 async function callWithHealing(
   session: PortalSession,
   service: SispadService,
   build: (hash: string) => string,
 ): Promise<GwtValue> {
-  const first = service.hash;
-  try {
-    return await callOnce(session, service.endpoint, build(first));
-  } catch (e) {
-    if (!isPolicyError(e)) throw e;
-    // Self-heal: the policy strong-name rotated. Re-source candidates from the shipped
-    // permutation JS and try each (≤ a handful) until one deserializes (ADR-020).
-    const candidates = (await sourceHashCandidates(session)).filter((h) => h !== first);
-    for (const hash of candidates) {
-      try {
-        const root = await callOnce(session, service.endpoint, build(hash));
-        service.hash = hash;
-        return root;
-      } catch (inner) {
-        if (!isPolicyError(inner)) throw inner;
-      }
-    }
-    throw new PeticionesError(
-      'No se pudo determinar la política de serialización de SISPAD (scraper roto): el hash rotó y ningún candidato del JS de permutación fue aceptado.',
-    );
-  }
+  const send = async (hash: string): Promise<string> => {
+    const resp = await session.requestText(`${MODULE_BASE}${service.entryPoint}`, {
+      method: 'POST',
+      headers: GWT_HEADERS,
+      body: build(hash),
+    });
+    return resp.body;
+  };
+  const text = await send(service.hash);
+  if (!isGwtPolicyRefusal(text)) return decodeGwtResponse(text);
+  const live = await livePolicy(session, service.entryPoint);
+  if (live === null || live === service.hash) return decodeGwtResponse(text); // throws SII's text
+  const root = decodeGwtResponse(await send(live));
+  service.hash = live;
+  return root;
 }
 
-// Source candidate policy strong-names from the shipped GWT bundle: the bootstrap
-// nocache.js lists the permutation strong-names; any permutation's `.cache.html` embeds
-// the serialization-policy hashes (as `POc='…'` constants). Both are authenticated GETs.
-async function sourceHashCandidates(session: PortalSession): Promise<string[]> {
-  const HEX32 = /[0-9A-F]{32}/g;
+// The bootstrap nocache.js lists the permutations; each `.cache.html` declares every service with
+// its policy. Both are authenticated GETs.
+async function livePolicy(session: PortalSession, entryPoint: string): Promise<string | null> {
   const nocache = await session.requestText(NOCACHE_URL, { method: 'GET' });
-  const perms = [...new Set(nocache.body.match(HEX32) ?? [])];
-  for (const perm of perms) {
-    const cache = await session.requestText(`${HOSTS.sispad}/${perm}.cache.html`, {
-      method: 'GET',
-    });
-    const hashes = [...new Set(cache.body.match(HEX32) ?? [])].filter((h) => h !== perm);
-    if (hashes.length) return hashes;
+  for (const perm of new Set(nocache.body.match(/\b[0-9A-F]{32}\b/g) ?? [])) {
+    const js = await session.requestText(`${MODULE_BASE}${perm}.cache.html`, { method: 'GET' });
+    const policy = policyFromPermutation(js.body, entryPoint);
+    if (policy) return policy;
   }
-  return [];
+  return null;
 }

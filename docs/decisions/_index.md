@@ -24,7 +24,7 @@ Foundational decisions for the TypeScript rewrite. Lineage to the Python
 | 017 | [BHE emission — the first write surface (`bte emit`) posture](017-bte-emit-write-posture.md) | Accepted | 2026-07-02 |
 | 018 | [Public release under the MIT license](018-public-release-mit-license.md) | Accepted | 2026-07-02 |
 | 019 | [Publish to public npm under the personal scope `@albertomarturelo/sii-core`](019-publish-public-npm-personal-scope.md) | Accepted | 2026-07-02 |
-| 020 | [GWT-RPC read capability behind the seam (SISPAD peticiones)](020-gwt-rpc-read-capability.md) | Accepted (amended: `numero` = `petcId`, `folio`; `materias`) | 2026-07-03 |
+| 020 | [GWT-RPC read capability behind the seam (SISPAD peticiones)](020-gwt-rpc-read-capability.md) | Accepted (amended: `numero` = `petcId`, `folio`; `materias`; self-heal) | 2026-07-03 |
 | 021 | [Publish the CLI + MCP surfaces to public npm](021-publish-cli-mcp-surfaces-npm.md) | Accepted (amended: Unreleased + bump rule) | 2026-07-03 |
 | 022 | [Binary download seam + document output contract (F29 PDFs)](022-document-download-seams.md) | Accepted | 2026-08-31 |
 | 023 | [Factura electrónica (Portal MIPYME): borradores only, no emission](023-factura-borradores-only.md) | Accepted | 2026-09-08 |

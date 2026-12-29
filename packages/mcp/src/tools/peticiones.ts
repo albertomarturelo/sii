@@ -1,8 +1,9 @@
 // `peticiones_list` / `peticiones_materias` MCP tools — Peticiones Administrativas (SISPAD). Thin
-// calls into @albertomarturelo/sii-core tasks (ADR-003), read-only. Body-RUT (ADR-005): `rut` selects a
-// represented empresa. The description DECLARES the PII exposure to the model (ADR-006):
-// petition contents include SII's free-text messages to the taxpayer. zod input schema
-// (ADR-011). The audit records only the read (rut + count), never petition contents.
+// calls into @albertomarturelo/sii-core tasks (ADR-003), read-only. `peticiones_list` is body-RUT
+// (ADR-005): `rut` selects a represented empresa. Its description DECLARES the PII exposure to the
+// model (ADR-006): petition contents include SII's free-text messages to the taxpayer.
+// `peticiones_materias` is a public catalog about no RUT. zod input schema (ADR-011). The audit
+// records only the read (rut + count), never petition contents.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { peticionesList, peticionesMaterias, type Runtime } from '@albertomarturelo/sii-core';

@@ -1,6 +1,6 @@
 // `sii peticiones …` — Peticiones Administrativas (SISPAD). Thin calls into
-// @albertomarturelo/sii-core tasks (ADR-003). Body-RUT (ADR-005): `--rut` reads a represented
-// empresa's petitions. Read-only for now; issuing new petitions is a future write surface.
+// @albertomarturelo/sii-core tasks (ADR-003). `list` is body-RUT (ADR-005): `--rut` reads a
+// represented empresa's petitions. `materias` is a catalog about no RUT. Read-only for now; issuing new petitions is a future write surface.
 import type { Command } from 'commander';
 import {
   formatRut as fmtRut,
@@ -20,7 +20,10 @@ export function registerPeticiones(program: Command, runtime: Runtime): void {
 
   pet
     .command('list')
-    .description('Lista las peticiones administrativas con su timeline de estados.')
+    .description(
+      'Body-RUT (tuya o, con --rut, de una empresa que representas). Lista las peticiones ' +
+        'administrativas con su timeline de estados.',
+    )
     .option('--rut <rut>', 'Operar como una empresa representada (del conjunto operable).')
     .action(async (opts: { rut?: string }) => {
       const res = await peticionesList(runtime, { ...rutOpt(opts.rut) });

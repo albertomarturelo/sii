@@ -162,6 +162,26 @@ export function encodeMateriasOk(
   return '//OK' + JSON.stringify([...[...w.tokens].reverse(), w.st, 0, 5]);
 }
 
+/** SISPAD's whole answer to a policy it does not accept: HTTP 500, plain text (observed 2026-12-28). */
+export const GWT_SERVER_FAILURE = 'The call failed on the server; see server log for details';
+
+/** A synthetic protocol-5 permutation: each service with its policy, linked through hoisted
+ *  constants as SII's compiler writes them (names with `$` included, as the real ones have). */
+export function permutationJs(policies: Readonly<Record<string, string>>): string {
+  const names = Object.keys(policies);
+  const consts = names.flatMap((n, i) => [`N$${i}='${n}'`, `P$${i}='${policies[n]}'`]).join(',');
+  const ctors = names
+    .map((_, i) => `function K$${i}(a){S${i}();Cl(a,$moduleBase,P$${i},Z${i});return a}`)
+    .join('\n');
+  const getters = names
+    .map(
+      (_, i) =>
+        `function G${i}(){var a,b;if(!V${i}){V${i}=K$${i}(new W${i});b=V${i};a=$moduleBase+N$${i};b.c=a}return V${i}}`,
+    )
+    .join('\n');
+  return `${ctors}\n${getters}\nvar ${consts};`;
+}
+
 /** A synthetic `//EX[…]` business error carrying `message` verbatim in the string table. */
 export function encodeEx(message: string): string {
   return '//EX' + JSON.stringify([1, [message], 0, 5]);

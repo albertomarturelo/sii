@@ -49,13 +49,32 @@ java.lang.Integer/3438268394|java.lang.String/2004016611|<TOKEN>|1|2|3|4|2|5|6|5
 ```
 
 - `<policyHash>` — the service serialization-policy strong-name (32-hex). **Validated** by the
-  server (a bogus hash fails — #73). **Rotates on SII redeploy** → sourced at runtime by a
-  `requestText` GET of the permutation JS (`…cache.html`, where it appears as a `POc='…'`
-  constant); cache the last-known-good + self-heal (re-fetch + re-probe candidates) on failure.
+  server (a bogus hash fails — #73). **Rotates on SII redeploy** → re-read from the permutation JS when
+  SISPAD refuses it (§ Stale policy).
   Was stable across the PoC.
 - `<TOKEN>` — a GWT UI conversation id, **NOT validated by the server**: a stale/placeholder
   value still returns `//OK` (observed #73 — a token from a different session, and even `"x"`,
   worked). Send a constant placeholder; authorization is by the **session cookie + `<RUT>`**.
+
+### Stale policy (observed 2026-12-28)
+
+To a policy it does not accept, SISPAD answers HTTP **500** with a plain-text body, never an `//EX`:
+
+```
+The call failed on the server; see server log for details
+```
+
+Same answer on `/peticion` and `/materia` for a hash that does not exist, and on `/materia` for the
+policy of `/peticion`. It is GWT's stock text for any failure outside the service method, so it does
+not prove that the hash rotated. The permutation does: it links each entry point to its policy.
+
+```
+A3=H4(new E4);b=A3;a=$moduleBase+WLc;        WLc='materia'
+function H4(a){G4();Cl(a,$moduleBase,tOc,F4);return a}      tOc='<policy>'
+```
+
+A different policy there ⇒ one resend with it. The same one ⇒ SII failed: its text goes out as
+`sii_error`, nothing is resent.
 
 ## Response wire shape (`//OK[…]`)
 
@@ -210,8 +229,8 @@ still resolves; a class whose fields actually change ⇒ "scraper roto" (loud).
 **Regenerating the schema** (after a SII redeploy that changes types): fetch a permutation
 `.cache.html` (authenticated GET; the module bootstrap `sispadinternet.nocache.js` lists the
 strong-names) and re-run the extractor `peticiones-schema-extract.py` (this dir) against it →
-`gwt-schema.ts`. The serialization-policy hash (`POc='…'`) for the REQUEST is self-healed at
-runtime the same way (ADR-020).
+`gwt-schema.ts`. The serialization-policy hash for the REQUEST is re-read from that JS at runtime
+(§ Stale policy).
 
 **Live-validated 2026-07-03** end-to-end (persona session, 4 real petitions + an empresa
 capture, 1): full-consume of both, correct números / materias / timelines / fechas / SII

@@ -9,14 +9,20 @@ import {
   decodeGwtResponse,
   isGwt7PolicyError,
   isNode,
-  isPolicyError,
+  isGwtPolicyRefusal,
+  policyFromPermutation,
   parseGwtPermutation,
   parseJsLiteral,
   postGwt7,
 } from './gwt.js';
 import { F29Error, PeticionesError, SessionExpiredError } from '../errors/index.js';
 import { FakePortalSession } from '../adapters/fake/index.js';
-import { encodeOk } from './__fixtures__/gwt-encode.js';
+import {
+  GWT_SERVER_FAILURE,
+  encodeEx,
+  encodeOk,
+  permutationJs,
+} from './__fixtures__/gwt-encode.js';
 
 describe('gwt codec', () => {
   it('builds the peticionesUsuario request with the observed invocation layout', () => {
@@ -81,10 +87,31 @@ describe('gwt codec', () => {
     );
   });
 
-  it('isPolicyError flags an incompatible-policy //EX (the self-heal trigger)', () => {
-    expect(isPolicyError(new PeticionesError('IncompatibleRemoteServiceException'))).toBe(true);
-    expect(isPolicyError(new PeticionesError('El contribuyente no tiene acceso.'))).toBe(false);
-    expect(isPolicyError(new Error('IncompatibleRemoteService'))).toBe(false);
+  it('isGwtPolicyRefusal flags SISPAD’s 500 text and the standard //EX, not a business error', () => {
+    expect(isGwtPolicyRefusal(GWT_SERVER_FAILURE)).toBe(true);
+    expect(
+      isGwtPolicyRefusal(
+        '//EX[2,1,["com.google.gwt.user.client.rpc.IncompatibleRemoteServiceException/3936916533","This application is out of date"],0,5]',
+      ),
+    ).toBe(true);
+    expect(isGwtPolicyRefusal(encodeEx('El contribuyente no tiene acceso.'))).toBe(false);
+    expect(isGwtPolicyRefusal(encodeOk([]))).toBe(false);
+  });
+
+  it('decodes the 500 text as a SII error with its wording, never « scraper roto »', () => {
+    expect(() => decodeGwtResponse(GWT_SERVER_FAILURE)).toThrow(
+      'SII rechazó la consulta de peticiones: The call failed on the server; see server log for details',
+    );
+  });
+
+  it('reads each service’s own policy from the permutation JS, and null from another shape', () => {
+    const A = 'A'.repeat(32);
+    const B = 'B'.repeat(32);
+    const js = permutationJs({ materia: A, peticion: B });
+    expect(policyFromPermutation(js, 'materia')).toBe(A);
+    expect(policyFromPermutation(js, 'peticion')).toBe(B);
+    expect(policyFromPermutation(js, 'otro')).toBeNull();
+    expect(policyFromPermutation(js.replaceAll('$moduleBase', 'mb'), 'materia')).toBeNull();
   });
 });
 

@@ -97,6 +97,19 @@ Live-validated end-to-end 2026-07-03 (4 real petitions + 1 empresa capture, full
   « no peticiones », SII having no materias is not a state that exists.
 - **Read only:** nothing here creates a petición. That write needs its own ADR.
 
+## Amendment (2026-12-28, #191): the self-heal, on the refusal SISPAD really sends
+
+The hash self-heal above could never run. It waited for an `//EX` that names the policy, and SISPAD
+answers a stale one with HTTP 500 and GWT's stock text, « The call failed on the server; see server
+log for details » (observed on both services). After a SII redeploy every SISPAD read would have
+failed as « scraper roto » until a release.
+
+- **Trigger:** that text, or GWT's standard `IncompatibleRemoteServiceException`.
+- **No probing:** the service's own policy is read from the permutation, which links each entry point
+  to its hash. The former loop over every 32-hex candidate is gone.
+- **One resend, only if the policy changed.** The same text covers any server failure, so an
+  unchanged policy means SII failed: its message goes out and nothing is resent (ADR-004).
+
 ## Alternatives Considered
 
 1. **A warm+capture primitive that boots the app to source token+hash** (an earlier draft of

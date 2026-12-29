@@ -119,8 +119,12 @@ rule to `CONVENTIONS.md` (ADR-007).
   → text, the peer of `requestPublic`) replays the call; the `.sii.cl` cookie authorizes, no warm-up
   needed. The GWT **token arg is NOT validated** (send a constant placeholder; auth is by cookie +
   the RUT param). The **policy hash IS validated** and rotates on redeploy → source it at runtime by
-  a `requestText` GET of the permutation JS, cache it, and **self-heal** (re-fetch + re-probe) on a
-  deserialization failure. Build the request + decode `//OK[…]` in an in-house `portal/gwt.ts`
+  a `requestText` GET of the permutation JS, cache it, and **self-heal** on a refusal.
+  **A self-heal is built on the refusal SII really sends, observed live, never on the one the
+  protocol documents (#191).** SISPAD answers a stale policy with a `500` and GWT's stock text, not
+  an `//EX`; the heal waited for the `//EX` and never ran, while a test with an invented `//EX`
+  passed. Send a bogus hash to a READ to see it. That text also covers any server failure, so resend
+  once, and only if the permutation gives the service a different policy. Build the request + decode `//OK[…]` in an in-house `portal/gwt.ts`
   (stdlib only, no third-party GWT lib); `//EX[…]` business message ⇒ **verbatim** (ADR-004),
   `LOGIN_HOST` bounce ⇒ `SessionExpiredError`, and so is the IN-BAND login wall SISPAD answers a
   dead jar with (`200` `//EX[…"302|https://zeus.sii.cl/<login path>?…"…]`, #287), changed

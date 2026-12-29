@@ -1,6 +1,6 @@
-// Public peticiones task the surfaces call (ADR-003). Wraps the GWT-RPC facade in
+// Public peticiones tasks the surfaces call (ADR-003). Wraps the GWT-RPC facade in
 // `withSession` — consume a live session, resolve the body RUT (override > pointer > self,
-// ADR-005) — and writes ONE audit receipt. Peticiones is BODY-RUT (like RCV): `--rut`/
+// ADR-005) — and writes ONE audit receipt. `peticionesList` is BODY-RUT (like RCV): `--rut`/
 // operate selects a represented empresa; the operable-set gate lives in `withSession`.
 // The audit records only that a read happened (rut + count) — NEVER petition contents
 // (materia, estados, the SII messages are PII/business data, ADR-006 / ADR-020).
