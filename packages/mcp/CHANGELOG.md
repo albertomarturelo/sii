@@ -9,6 +9,24 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.32.0 — 2026-12-28
+
+### Breaking
+
+- **`peticiones_list`** (#191): `numero` is the petición's own id, not the id of its latest estado.
+  In `alertas`, `peticion` and the `peticion:<numero>:<fecha>` ids change with it, once.
+
+### Added
+
+- **`peticiones_list`** (#191): each petición carries `folio`, the one SII shows on screen.
+- **`alertas`** (#349): a `peticion_estado` alerta carries `timeline`, every step newest first.
+  SII's notes are free text that reaches the assistant and may name a functionary or a third party:
+  both tools' descriptions say so.
+
+### Fixed
+
+- A petición that arrives without its id is a `sii_error`, not skipped.
+
 ## 0.31.0 — 2026-12-25
 
 ### Added

@@ -23,17 +23,36 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- **Breaking** (Fixed): `peticiones list` / `peticiones_list` / `peticionesList` return the
-  petición's own id in `numero`. It was the id of its latest estado, which changed on every
-  transition. `alertas`' `peticion` and its `peticion:<numero>:<fecha>` ids change with it, once:
-  if you keep alerta ids, a stored one with the same `<fecha>` is the same alerta (replace it);
-  any other is news. A petición that arrives without its id is now an error, not skipped. (#191)
-- Added: `peticiones list` / `peticiones_list` / `peticionesList` carry `folio`, the one SII shows on
-  screen (`null` when SII sends none). (#191)
-- Added: a `peticion_estado` alerta carries the petición's `timeline`, every estado newest first with
-  its full instant and SII's note, as `peticiones list` gives it (`null` on every other alerta). No
-  request added; `--human` prints the earlier steps. A stored alerta whose `<fecha>` is an older step
-  there is the same petición, moved on: replace it. (ADR-030 amendment)
+## 0.32.0 — 2026-12-28 — El mismo número
+
+A minor release: a petición administrativa keeps one number through its whole life, and `alertas`
+tells its whole history.
+
+**Breaking: `numero` is the petición's own id (#191, PR #348, ADR-020 amendment).** It was the id of
+the petición's latest estado, so it changed on every transition and one petición looked like several.
+- `sii peticiones list` / `peticiones_list` / `peticionesList` return SII's id of the petición in
+  `numero`. `alertas`' `peticion` is the same number.
+- The `peticion:<numero>:<fecha>` ids of `peticion_estado` alertas change with it, once. The format
+  and the `<fecha>` part are the same.
+
+**If you store alerta ids or numbers**, on the first run after upgrading:
+- a stored `<fecha>` equal to the new alerta's is the same alerta: replace the id, report nothing;
+- a stored `<fecha>` that is an older step of the alerta's `timeline` is the same petición, moved
+  on: report it, and replace the old record;
+- anything else is new.
+
+**Added.**
+- `folio` on each petición of `peticiones list`: the one SII shows on screen (`null` when SII sends
+  none).
+- `timeline` on each `peticion_estado` alerta (PR #349, ADR-030 amendment): every step, newest first,
+  with its full instant and SII's note, as `peticiones list` gives it; `null` on every other alerta.
+  No request added. `--human` prints the earlier steps. The notes are SII's free text and may name a
+  functionary or a third party: they never go to the audit log.
+
+**Fixed.** A petición that arrives without its id is an error. It was skipped, which could read as
+« no peticiones ».
+
+A MINOR: one Breaking change and two Added lines.
 
 ## 0.31.0 — 2026-12-25 — Quién la usa
 
