@@ -341,6 +341,10 @@ rule to `CONVENTIONS.md` (ADR-007).
   `SessionExpired`) is NOT a per-item error and still aborts the whole fan-out. This
   refines "surface verbatim and stop" for the batch case: stop the item, surface it,
   keep the rest. (ADR-004)
+  **A capped fan-out returns where to go on (#353).** The task computes it (`siguientePagina`:
+  the first item the cap left out, else `null`) and every surface repeats it. Left to infer it
+  from the items read, the MCP text and the agent skill told the caller to ask again for a page
+  SII had just failed: a failed item is not in the read list.
 - **A composite read is one session over the facades, never a chain of tasks (ADR-030).**
   `alertas` is the template for `iva` / `renta`:
   - one `withSession`, the portal facades called inside it, every call paced, one receipt;
