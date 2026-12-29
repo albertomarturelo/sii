@@ -21,14 +21,15 @@ export function registerAlertasTools(server: McpServer, runtime: Runtime): void 
         'una consulta de boletas más por mes candidato; dentro de su inicio ' +
         'de actividades / término de giro y según su vencimiento día 12 o 20, con fechas de ' +
         'vencimiento estimadas), el último estado de las peticiones administrativas (con su ' +
-        'materia) y las cuotas de contribuciones (bienes raíces) vencidas o que vencen en 30 ' +
+        'materia y, en timeline, su historial del más nuevo al más antiguo) y las cuotas de contribuciones (bienes raíces) vencidas o que vencen en 30 ' +
         'días. Cada ' +
         'alerta trae un id estable: guarda los vistos y avisa solo de los nuevos. fuentes ' +
         'elige qué leer: todas son ~20 consultas pausadas al SII (~20 s), así que una rutina ' +
         'frecuente debería pedir solo las que necesita. desde (AAAA-MM-DD) descarta alertas ' +
         'anteriores. Si una fuente falla, el resto se devuelve y fuentes/incompleto lo dicen. ' +
         'Incluye el texto del SII sobre el contribuyente y el rol de sus predios (datos ' +
-        'tributarios personales).',
+        'tributarios personales); las notas de una petición son texto libre y pueden nombrar a ' +
+        'un funcionario o a un tercero.',
       inputSchema: {
         fuentes: z.array(z.enum(FUENTES_ALERTAS)).optional(),
         desde: z.string().optional(),

@@ -75,6 +75,20 @@ const F29_MIXED: F29Script = {
   '2026-05': [{ estadoDeclaracionId: 99, estado: 'Estado sintético', folio: null }],
 };
 
+// Older steps, as SII sends them (newest first). The first two share one instant with each other;
+// an old note is free text and may name a functionary.
+const PASOS_ANTERIORES = [
+  {
+    glosa: 'Petición Admitida por SII',
+    fechaMs: new Date('2026-09-20T01:30:15Z').getTime(),
+    nota: 'Revisado por FUNCIONARIO SINTETICO.',
+  },
+  {
+    glosa: 'Petición Recepcionada por el SII',
+    fechaMs: new Date('2026-09-20T01:30:15Z').getTime(),
+  },
+  { glosa: 'Petición Generada', fechaMs: new Date('2026-09-18T15:00:00Z').getTime() },
+];
 const peticionesBody = (materiaGlosa: string | null): string =>
   encodeOk([
     {
@@ -86,6 +100,7 @@ const peticionesBody = (materiaGlosa: string | null): string =>
           fechaMs: new Date('2026-10-02T12:00:00Z').getTime(),
           nota: 'Falta un documento sintético.',
         },
+        ...PASOS_ANTERIORES,
       ],
     },
   ]);
@@ -220,6 +235,7 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
       folio: '12345',
       codigo: 'B102',
       mensaje: 'Control ganancia de capital',
+      timeline: null,
       url: 'http://www.sii.cl/B102.pdf',
       fecha: null,
     });
@@ -237,6 +253,7 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
       codigo: null,
       estado: null,
       mensaje: null,
+      timeline: null,
       url: null,
       fecha: '2026-10-20',
       vencimiento: { conPago: '2026-10-20', sinPago: '2026-10-28', estimado: true },
@@ -287,13 +304,43 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
     expect(con.calls).toEqual(['peticiones']);
   });
 
-  it('every alerta outside peticiones has a null materia (#330)', async () => {
+  it("a petición's alerta carries its whole timeline, newest first, from the same read", async () => {
+    const { rt, calls } = makeRuntime();
+    await seed(rt);
+    const [a] = (await alertas(rt, { fuentes: 'peticiones' })).alertas;
+    expect(a!.timeline).toEqual([
+      {
+        estado: 'Peticion en espera de Antecedentes',
+        fecha: '2026-10-02T12:00:00.000Z',
+        mensaje: 'Falta un documento sintético.',
+      },
+      // Two steps of one instant keep SII's order; `fecha` is the full instant, never a day.
+      {
+        estado: 'Petición Admitida por SII',
+        fecha: '2026-09-20T01:30:15.000Z',
+        mensaje: 'Revisado por FUNCIONARIO SINTETICO.',
+      },
+      {
+        estado: 'Petición Recepcionada por el SII',
+        fecha: '2026-09-20T01:30:15.000Z',
+        mensaje: null,
+      },
+      { estado: 'Petición Generada', fecha: '2026-09-18T15:00:00.000Z', mensaje: null },
+    ]);
+    expect(a!.estado).toBe(a!.timeline![0]!.estado);
+    expect(a!.mensaje).toBe(a!.timeline![0]!.mensaje);
+    // Outside the id, and no request added.
+    expect(a!.id).toBe('peticion:42:2026-10-02T12:00:00.000Z');
+    expect(calls).toEqual(['peticiones']);
+  });
+
+  it('every alerta outside peticiones has a null materia and timeline (#330)', async () => {
     const { rt } = makeRuntime();
     await seed(rt);
     const res = await alertas(rt);
     const otras = res.alertas.filter((a) => a.origen !== 'peticiones');
     expect(otras.length).toBeGreaterThan(0);
-    expect(otras.every((a) => a.materia === null)).toBe(true);
+    expect(otras.every((a) => a.materia === null && a.timeline === null)).toBe(true);
   });
 
   it('ids are deterministic across runs', async () => {
@@ -745,7 +792,14 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
       fuentes: { f22: 'ok', f29: 'ok', peticiones: 'ok' },
     });
     const blob = JSON.stringify(e);
-    for (const text of ['ganancia de capital', 'Antecedentes', 'documento sintético', 'Guardada']) {
+    for (const text of [
+      'ganancia de capital',
+      'Antecedentes',
+      'documento sintético',
+      'Guardada',
+      'Recepcionada',
+      'FUNCIONARIO SINTETICO',
+    ]) {
       expect(blob).not.toContain(text);
     }
   });
@@ -809,6 +863,7 @@ describe('alertas — source bienes_raices (ADR-032; fakes, synthetic data, no S
       codigo: null,
       estado: 'VENCIDA',
       mensaje: null,
+      timeline: null,
       url: null,
       fecha: '2026-06-30',
       contribucion: { rol: '123-45', comuna: 'COMUNA SINTETICA', cuota: '2026-2', monto: 45678 },

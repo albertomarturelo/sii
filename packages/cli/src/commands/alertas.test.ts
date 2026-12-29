@@ -92,6 +92,29 @@ describe('sii alertas command (fake runtime, no SII)', () => {
     expect(out).toContain('Peticion en espera de Antecedentes');
   });
 
+  it("a petición's alerta carries its timeline; --human prints the earlier steps", async () => {
+    const rt = makeRuntime();
+    await seed(rt);
+    const json = (await runJson(rt, 'alertas', '--fuentes', 'peticiones')) as {
+      alertas: { timeline: { estado: string; fecha: string; mensaje: string | null }[] }[];
+    };
+    expect(json.alertas[0]!.timeline).toEqual([
+      {
+        estado: 'Peticion en espera de Antecedentes',
+        fecha: '2026-02-10T12:00:00.000Z',
+        mensaje: 'Falta adjuntar documento sintético.',
+      },
+      {
+        estado: 'Petición Recepcionada por el SII',
+        fecha: '2026-02-01T12:00:00.000Z',
+        mensaje: null,
+      },
+    ]);
+    const out = await run(rt, 'alertas', '--fuentes', 'peticiones');
+    expect(out).toContain('↳ 2026-02-01  Petición Recepcionada por el SII');
+    expect(out).not.toContain('↳ 2026-02-10'); // the latest step is the alerta's own line
+  });
+
   it('--desde reaches the task', async () => {
     const rt = makeRuntime();
     await seed(rt);

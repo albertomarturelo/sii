@@ -135,6 +135,12 @@ So it goes out as SII writes it, like the alerta's `mensaje` (both may name a th
 the MCP description declares as SII's text about the taxpayer), and stays out of the audit receipt
 (counts only) and out of the alerta's id.
 
+**`alertas` also carries the whole `timeline` (ADR-030 amendment).** Same curated steps, same read.
+The older notes reach a second surface with it: they are SII's free text, may name a functionary or
+a third party, and only the estado glosa has its functionary suffix stripped. Some steps, and their
+notes, are in `historial` and not in the shorter history SII's screen paints. A consumer shows them
+to the account's owner only, and never logs them; the audit receipt keeps counts only.
+
 ## Decoder — schema-driven, derived from the compiled permutation (ADR-020)
 
 Decoded in-house by `portal/gwt.ts` (no third-party GWT library — ADR-004). The reader

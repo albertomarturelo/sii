@@ -174,6 +174,21 @@ same, but every petición alerta gets a new id once.
   SII operation, so no read is expected to land between them.
 - **`folio` stays `null` on a petición alerta** for now: `peticiones list` carries it, by `numero`.
 
+## Amendment (2026-12-28): `peticion_estado` carries the petición's `timeline`
+
+An alerta gave only the latest estado, so a consumer that shows a petición's history, or moves its
+stored ids over after the number changed (previous amendment), read `peticiones list` again.
+
+- **Shape:** `timeline`, after `mensaje`, on every alerta. On `peticion_estado` it is the timeline
+  `peticiones list` returns, unchanged: `{ estado, fecha, mensaje }`, newest first, `fecha` the full
+  ISO instant (the alerta's own `fecha` stays a day). On every other alerta it is `null`.
+- **`estado` / `mensaje` are the first step's**, two steps of one instant included: SII's order
+  decides (`sii-contract/peticiones.md` § Order and ties).
+- **Same read, outside the id:** no request is added, and the id still changes only when the state
+  does. `--desde` still filters by the alerta's `fecha`, never by an older step.
+- **PII:** the older notes are SII's free text and may name a functionary or a third party. They go
+  out verbatim, like `mensaje`, and the MCP description says so. The receipt keeps counts only.
+
 ## Alternatives Considered
 
 1. **Wait for every source before shipping.** Rejected: two sources are unobserved and may need

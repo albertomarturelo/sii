@@ -63,7 +63,7 @@ describe('@albertomarturelo/sii-mcp alertas tool (in-memory client, fake runtime
     ]);
   });
 
-  it("a petición's alerta carries its materia; the others carry null (#330)", async () => {
+  it("a petición's alerta carries its materia and timeline; the others carry null (#330)", async () => {
     const runtime = makeRuntime();
     await testing.seedSession(runtime);
     const client = await connect(runtime);
@@ -73,11 +73,20 @@ describe('@albertomarturelo/sii-mcp alertas tool (in-memory client, fake runtime
     });
     expect(isError(res)).toBe(false);
     const json = JSON.parse(toolText(res)) as {
-      alertas: { tipo: string; peticion: number | null; materia: string | null }[];
+      alertas: {
+        tipo: string;
+        peticion: number | null;
+        materia: string | null;
+        timeline: { estado: string }[] | null;
+      }[];
     };
     expect(json.alertas.map((a) => [a.tipo, a.peticion, a.materia])).toEqual([
       ['f29_sin_declarar', null, null],
       ['peticion_estado', 900123, 'Materia sintética de prueba'],
+    ]);
+    expect(json.alertas.map((a) => a.timeline?.map((e) => e.estado) ?? null)).toEqual([
+      null,
+      ['Peticion en espera de Antecedentes', 'Petición Recepcionada por el SII'],
     ]);
   });
 
