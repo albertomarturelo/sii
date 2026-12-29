@@ -9,6 +9,13 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.34.0 — 2026-12-29
+
+### Added
+
+- **`f22_terceros` takes `desdePagina` / `hastaPagina`** (#310): a range of pages in one call, at most
+  30, with `dj`. The result carries `siguientePagina`, the page to go on from, or `null`.
+
 ## 0.33.0 — 2026-12-28
 
 ### Added

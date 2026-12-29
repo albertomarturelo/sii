@@ -23,10 +23,21 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- Added: `sii f22 terceros --dj` / `f22_terceros` / `f22TercerosDetalle` read a range of pages
-  (`--desde-pagina` / `--hasta-pagina`, `desdePagina` / `hastaPagina`; at most 30 per call). On a
-  restored session a range costs one Mi SII read, where a call per page costs one each. The new
-  `siguientePagina` says where to go on when the cap cut the read. (#310)
+## 0.34.0 — 2026-12-29 — De un tirón
+
+A minor release: a long declaración jurada de terceros is read by ranges of pages, not page by page.
+
+**Added: a range of pages in `f22 terceros` (#310, PR #353).** A DJ comes in pages of 10 rows. A call
+reads up to 30 of them, and what was past that had to be read one page per call.
+- `--desde-pagina` / `--hasta-pagina` (`desdePagina` / `hastaPagina`) read a range, both ends
+  included; either one works alone. At most 30 pages per call, counted from the start of the range.
+- `siguientePagina` says where to go on when that limit cut the read, and is `null` otherwise. It
+  never points at a page SII just failed: those are in `paginasConError`.
+- On a session restored without a login, a range reads your own name from Mi SII once. A call per page
+  read it every time, so 10 pages cost 11 requests instead of 20.
+- `--human` now says which pages are left even when one of them failed.
+
+A MINOR: one Added line. Nothing breaks: `--pagina` and the full read answer as before.
 
 ## 0.33.0 — 2026-12-28 — La materia
 

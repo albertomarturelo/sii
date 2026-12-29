@@ -4,6 +4,16 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.34.0 — 2026-12-29
+
+### Added
+
+- **`f22TercerosDetalle` reads a range of pages** (#310): `desdePagina` / `hastaPagina`, inclusive,
+  either one alone, at most 30 pages per call. With `pagina`, or inverted, it throws
+  `ValidationError` before any SII call. The own identity is resolved once per call.
+- **`F22TercerosDetalle.siguientePagina`** (`number | null`): the page to go on from when the
+  30-page limit cut the read. It skips the pages in `paginasConError`.
+
 ## 0.33.0 — 2026-12-28
 
 ### Added
