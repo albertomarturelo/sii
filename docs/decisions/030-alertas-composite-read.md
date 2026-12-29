@@ -159,6 +159,21 @@ An alerta named the petición's number and state, not what it is about, so a con
 - **PII:** the glosa is on the peticiones allowlist (`sii-contract/peticiones.md` § PII) and
   `peticiones list` already shows it. It goes out like `mensaje`; the receipt keeps counts only.
 
+## Amendment (2026-12-28, #191): the petición ids change once
+
+`peticion` and the `<numero>` in `peticion:<numero>:<fecha>` were the id of the latest estado, not
+the petición's (ADR-020 amendment). They are now the petición's own id. The id's format is the
+same, but every petición alerta gets a new id once.
+
+- **Moving stored ids over:** the `<fecha>` part did not change. A stored `peticion:` id with the
+  same `<fecha>` is the same alerta: replace it silently. With no such id the petición moved in
+  between, so the alerta is new and is reported.
+- **Two estados of one instant share an id.** SII writes some pairs with the same `fecha` (« Petición
+  Generada » and « Petición Cerrada »), and the alerta carries the one in force. The old number told
+  them apart by accident. Accepted: one instant reads as one
+  SII operation, so no read is expected to land between them.
+- **`folio` stays `null` on a petición alerta** for now: `peticiones list` carries it, by `numero`.
+
 ## Alternatives Considered
 
 1. **Wait for every source before shipping.** Rejected: two sources are unobserved and may need

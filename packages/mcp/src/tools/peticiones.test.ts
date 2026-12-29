@@ -25,12 +25,14 @@ describe('@albertomarturelo/sii-mcp peticiones tools (in-memory client, fake run
     const parsed = JSON.parse(toolText(res)) as {
       peticiones: {
         numero: number;
+        folio: string | null;
         estadoActual: string;
         timeline: { mensaje: string | null }[];
       }[];
     };
     expect(parsed.peticiones).toHaveLength(1);
     expect(parsed.peticiones[0]?.numero).toBe(900123);
+    expect(parsed.peticiones[0]?.folio).toBe('77312345678');
     expect(parsed.peticiones[0]?.estadoActual).toBe('Peticion en espera de Antecedentes');
     expect(parsed.peticiones[0]?.timeline[0]?.mensaje).toBe('Falta adjuntar documento sintético.');
 

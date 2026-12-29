@@ -28,6 +28,7 @@ describe('sii peticiones command (fake runtime, no SII)', () => {
     await seed(rt);
     const out = await run(rt, 'peticiones', 'list', '--human');
     expect(out).toContain('#900123');
+    expect(out).toContain('Folio SII: 77312345678');
     expect(out).toContain('Materia sintética de prueba');
     expect(out).toContain('Peticion en espera de Antecedentes'); // estado actual
     expect(out).toContain('Falta adjuntar documento sintético.'); // SII note surfaced
@@ -39,6 +40,7 @@ describe('sii peticiones command (fake runtime, no SII)', () => {
     const json = await runJson(rt, 'peticiones', 'list');
     expect(json.peticiones).toHaveLength(1);
     expect(json.peticiones[0].numero).toBe(900123);
+    expect(json.peticiones[0].folio).toBe('77312345678');
     expect(json.peticiones[0].estadoActual).toBe('Peticion en espera de Antecedentes');
   });
 

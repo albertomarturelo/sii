@@ -131,6 +131,14 @@ rule to `CONVENTIONS.md` (ADR-007).
   different types). Key the schema by **class name** (the per-type CRC rotates on recompile; the
   layout does not). Body-RUT (validate `--rut` vs the operable set, like RCV). PII-dense (own +
   functionary + third-party) ⇒ NO `raw`, tight allowlist. (ADR-020)
+  **What a decoded field MEANS comes from SII's names, never from how its value looks (#191).** The
+  wire has no field names, and `peticiones list` took position 12 for the número because it held a
+  plausible integer: it was `etptId`, the id of the latest estado, and it changed on every
+  transition. The permutation names every member: the class's compiled `toString()` labels them
+  (`"PeticionTo [petcId="+this.ib+…`) and its deserializer assigns them in wire order. Check the
+  screen's renderer for which one SII paints under a label (« Folio » → `petcFolio`), record the
+  name next to the index in the contract, and have the fixture write the look-alike field with a
+  different value, so reading the wrong one fails a test.
   **GWT writes (protocol 7, rfiInternet — the F29 submit) follow the same rules in reverse
   (#159)**, the in-band login wall included (#291, `sii-contract/f29.md` § Submit). The encoder is `Gwt7Codec` in `portal/gwt.ts`; write layouts come from the
   permutation's SERIALIZERS (`rfi-schema.ts`). A node carries its class name only; the CRC of every

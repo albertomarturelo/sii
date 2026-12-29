@@ -27,6 +27,7 @@ export function registerPeticiones(program: Command, runtime: Runtime): void {
         }
         for (const p of res.peticiones) {
           out(`\n  #${p.numero}  ${p.materia ?? '—'}`);
+          if (p.folio) out(`  Folio SII: ${p.folio}`);
           out(`  Estado actual: ${p.estadoActual}`);
           for (const e of p.timeline) {
             const fecha = e.fecha ? e.fecha.slice(0, 10) : '—';

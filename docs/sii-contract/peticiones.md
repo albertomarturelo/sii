@@ -59,18 +59,31 @@ java.lang.Integer/3438268394|java.lang.String/2004016611|<TOKEN>|1|2|3|4|2|5|6|5
 
 ## Response wire shape (`//OK[…]`)
 
-A GWT object graph. Curated (NO `raw`), one row per `PeticionTo`. The decoded field
-POSITIONS (observed 2026-07-03) — the wire has no field names, so these are the contract:
+A GWT object graph. Curated (NO `raw`), one row per `PeticionTo`. The wire has no field names,
+so the decoded POSITIONS are the contract. **SII's own names are in the permutation**, and a
+position is taken from there, never from what a value looks like: the class's compiled
+`toString()` labels each member (`"PeticionTo [petcId="+this.ib+", … etptId="+this.n+…`) and its
+deserializer assigns the members in wire order (observed 2026-12-28, same strong-name as below):
 
 | curated field | source in the decoded graph | notes |
 | --- | --- | --- |
-| `numero` | `PeticionTo.field[12]` (boxed `Integer`) | the petition number |
+| `numero` | `PeticionTo.field[61]` `petcId` (boxed `Integer`) | SII's id of the petición; every `EstadoPeticionTo.petcId` in its history equals it |
+| `folio` | `PeticionTo.field[55]` `petcFolio` (`String`) | what SII's list and detail paint under « Folio »; 11 digits observed, kept as a string |
 | `materia` | `PeticionTo.field[26]` (`MateriaTo`) `.field[10]` | free text (may embed a third-party RUT → PII) |
 | `estadoActual` | the timeline entry with the latest `fecha` | see lifecycle below |
-| `timeline[]` | `PeticionTo.field[21]` (`ArrayList<EstadoPeticionTo>`) | most-recent-first after sorting by `fecha` |
-| `timeline[].estado` | `EstadoPeticionTo.field[10]` | glosa; strip the `(Subrogancia … [NAME])` suffix |
+| `timeline[]` | `PeticionTo.field[21]` `historial` (`ArrayList<EstadoPeticionTo>`) | most-recent-first after sorting by `fecha`. SII's detail screen paints a shorter one, `field[22]` `historialInternet` (observed: a subset) |
+| `timeline[].estado` | `EstadoPeticionTo.field[10]` `etptMensajeEvento` | glosa; strip the `(Subrogancia … [NAME])` suffix |
 | `timeline[].fecha` | `EstadoPeticionTo.field[7]` (`java.sql.Timestamp`) | ISO-8601 |
-| `timeline[].mensaje` | `EstadoPeticionTo.field[9]` | SII's verbatim note to the taxpayer (what's pending / why), when present |
+| `timeline[].mensaje` | `EstadoPeticionTo.field[9]` `etptMensaje` | SII's verbatim note to the taxpayer (what's pending / why), when present |
+
+**`field[12]` is not the número (#191).** It is `etptId`, the id of the petición's latest estado,
+and `numero` read it until 2026-12-28: a plausible integer that changed on every transition.
+Checked live: `field[12]` always equals the `etptId` of the most recent estado and never `petcId`.
+A row without `petcId` is a changed shape ("scraper roto"), never skipped.
+
+**Order and ties (observed 2026-12-28).** `historial` arrives newest first, and its first entry is
+the estado in force (`etptId` = `field[12]`). `fecha` carries a real time, yet two estados can share
+one instant (« Petición Cerrada » and « Petición Generada »). SII's order decides between them.
 
 Observed estado lifecycle glosas (SII labels, non-PII — the state machine):
 
@@ -104,7 +117,7 @@ classic `zeusr`. Any other 302 stays a SII error.
 The `//OK` graph is PII-dense on ALL sides: the taxpayer's own identity (name, address,
 email, giro), **SII functionary names + work emails**, and third-party RUTs inside materia
 glosas. A per-field denylist is not provably complete → **drop `raw` entirely** and surface
-only the allowlisted tracking fields (número, materia glosa, estado, fechas). The audit
+only the allowlisted tracking fields (número, folio, materia glosa, estado, fechas). The audit
 records the read only (rut), never petition contents.
 
 **⚠️ Even the allowlisted `estado` glosa can embed functionary PII** — observed

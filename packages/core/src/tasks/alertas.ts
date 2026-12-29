@@ -52,7 +52,7 @@ export interface Alerta {
   readonly periodo: string | null; // F29, YYYY-MM
   readonly anio: string | null; // F22, año tributario YYYY
   readonly folio: string | null; // the declaración's folio (F22 / F29)
-  readonly peticion: number | null; // número de la petición
+  readonly peticion: number | null; // `numero` de `peticiones list` (petcId)
   /** `peticion_estado` only: what the petición is about, SII's materia glosa verbatim (#330).
    *  Not in the id: a petición resurfaces when it moves, not when its wording changes. */
   readonly materia: string | null;
