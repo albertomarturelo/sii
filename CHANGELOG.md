@@ -30,6 +30,10 @@ Every decision behind a release is recorded as an ADR under
   any other is news. A petición that arrives without its id is now an error, not skipped. (#191)
 - Added: `peticiones list` / `peticiones_list` / `peticionesList` carry `folio`, the one SII shows on
   screen (`null` when SII sends none). (#191)
+- Added: a `peticion_estado` alerta carries the petición's `timeline`, every estado newest first with
+  its full instant and SII's note, as `peticiones list` gives it (`null` on every other alerta). No
+  request added; `--human` prints the earlier steps. A stored alerta whose `<fecha>` is an older step
+  there is the same petición, moved on: replace it. (ADR-030 amendment)
 
 ## 0.31.0 — 2026-12-25 — Quién la usa
 

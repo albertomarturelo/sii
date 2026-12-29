@@ -24,7 +24,7 @@ import {
   pickVigenteFolio,
 } from '../portal/f22/index.js';
 import { fetchF29Estado, type DeclaracionEstadoF29 } from '../portal/f29.js';
-import { fetchPeticiones } from '../portal/peticiones.js';
+import { fetchPeticiones, type EstadoPeticion } from '../portal/peticiones.js';
 import { fetchPredios } from '../portal/bienes-raices-misii.js';
 import { fetchBteMensual } from '../portal/bte.js';
 import type { PortalSession, Runtime } from '../seams/index.js';
@@ -59,6 +59,10 @@ export interface Alerta {
   readonly codigo: string | null; // F22 observación código (B102, G37…)
   readonly estado: string | null; // SII's estado label, verbatim
   readonly mensaje: string | null; // SII's own text (glosa, nota), verbatim
+  /** `peticion_estado` only: every estado of the petición, newest first, as `peticiones list`
+   *  gives it (`fecha` is the full instant there). The first one is this alerta's `estado`. Older
+   *  notes are SII's free text and may name a functionary: never log them. Not in the id. */
+  readonly timeline: readonly EstadoPeticion[] | null;
   readonly url: string | null; // SII's ayuda link, when it gives one
   readonly fecha: string | null; // YYYY-MM-DD
   /** `f29_sin_declarar` only: both due dates. `estimado` because holidays are not known. */
@@ -214,6 +218,7 @@ const base = (origen: FuenteAlertas) => ({
   codigo: null,
   estado: null,
   mensaje: null,
+  timeline: null,
   url: null,
   fecha: null,
 });
@@ -386,6 +391,7 @@ async function leerPeticiones(
       materia: p.materia,
       estado: p.estadoActual,
       mensaje: ultimo?.mensaje ?? null,
+      timeline: p.timeline,
       fecha: ultimo?.fecha ? ultimo.fecha.slice(0, 10) : null,
     });
   }

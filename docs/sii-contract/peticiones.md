@@ -125,7 +125,11 @@ records the read only (rut), never petition contents.
 curated estado must **strip the bracketed `(Subrogancia … [NAME])` suffix** before surfacing.
 And an `en espera de Antecedentes` state carries a **respuesta/observación free-text** ("what's
 missing", e.g. a note naming a document + an empresa) — valuable to the user but may embed a
-RUT/nombre; surface it only after the same sanitization, or omit it in a first cut.
+RUT/nombre. It goes out verbatim as `mensaje`, declared in the MCP descriptions, and never into
+the audit receipt.
+
+**A step without a glosa that starts with « Petici » is dropped** (a drift guard, `curateEstado`), so
+the timeline holds every step SII labels that way. No other glosa has been observed (2026-12-28).
 
 **`alertas` carries the same `materia` (#330).** A `peticion_estado` alerta copies the curated
 `materia` from this read: no request added, no new field taken from the graph. It is checked
@@ -134,6 +138,12 @@ it; the functionary suffix the facade strips was observed in the estado glosa, a
 So it goes out as SII writes it, like the alerta's `mensaje` (both may name a third party, which
 the MCP description declares as SII's text about the taxpayer), and stays out of the audit receipt
 (counts only) and out of the alerta's id.
+
+**`alertas` also carries the whole `timeline` (ADR-030 amendment).** Same curated steps, same read.
+The older notes reach a second surface with it: they are SII's free text, may name a functionary or
+a third party, and only the estado glosa has its functionary suffix stripped. Some steps, and their
+notes, are in `historial` and not in the shorter history SII's screen paints. A consumer shows them
+to the account's owner only, and never logs them; the audit receipt keeps counts only.
 
 ## Decoder — schema-driven, derived from the compiled permutation (ADR-020)
 
