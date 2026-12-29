@@ -50,12 +50,13 @@ export function registerAlertas(program: Command, runtime: Runtime): void {
         'guardados sin enviar, rechazados o sin declarar (últimos 12 períodos, desde tu inicio de ' +
         'actividades y según tu vencimiento: día 12 o 20) y el último estado de tus peticiones ' +
         'administrativas (con su materia y su historial), y las cuotas de contribuciones ' +
-        'vencidas o que ' +
-        'vencen en 30 días. Para una cuenta solo de segunda categoría (honorarios), un mes sin ' +
+        'vencidas o que vencen en 30 días. Para una cuenta solo de segunda categoría (honorarios), un mes sin ' +
         'F29 se avisa solo si sus boletas emitidas llevan retención del emisor (una consulta de ' +
         'boletas más por mes candidato). Solo lectura. Con todas las fuentes son ' +
         '~20 consultas pausadas al SII (~20 s); una rutina frecuente puede limitarlas con ' +
-        '--fuentes. Cada alerta trae un id estable para comparar entre ejecuciones.',
+        '--fuentes. Cada alerta trae un id estable para comparar entre ejecuciones. Incluye ' +
+        'el texto del SII sobre ti y el rol de tus predios (datos personales); las notas de una ' +
+        'petición son texto libre y pueden nombrar a un funcionario o a un tercero.',
     )
     .option(
       '--fuentes <lista>',
@@ -75,7 +76,7 @@ export function registerAlertas(program: Command, runtime: Runtime): void {
           // The first step is the alerta's own line; the rest is how the petición got there.
           for (const e of a.timeline?.slice(1) ?? []) {
             const nota = e.mensaje ? `: ${e.mensaje}` : '';
-            out(`              ↳ ${e.fecha?.slice(0, 10) ?? '—'}  ${e.estado}${nota}`);
+            out(`              • ${e.fecha?.slice(0, 10) ?? '—'}  ${e.estado}${nota}`);
           }
         }
         for (const f of r.fuentes) {

@@ -170,8 +170,8 @@ same, but every petición alerta gets a new id once.
   between, so the alerta is new and is reported.
 - **Two estados of one instant share an id.** SII writes some pairs with the same `fecha` (« Petición
   Generada » and « Petición Cerrada »), and the alerta carries the one in force. The old number told
-  them apart by accident. Accepted: one instant reads as one
-  SII operation, so no read is expected to land between them.
+  them apart by accident. Accepted: one instant reads as one SII operation, so no read is expected
+  to land between them.
 - **`folio` stays `null` on a petición alerta** for now: `peticiones list` carries it, by `numero`.
 
 ## Amendment (2026-12-28): `peticion_estado` carries the petición's `timeline`
@@ -186,8 +186,11 @@ stored ids over after the number changed (previous amendment), read `peticiones 
   decides (`sii-contract/peticiones.md` § Order and ties).
 - **Same read, outside the id:** no request is added, and the id still changes only when the state
   does. `--desde` still filters by the alerta's `fecha`, never by an older step.
+- **Moving stored ids over, the rest of it:** when a stored `<fecha>` is not the alerta's own but is
+  an older step's in a `timeline`, it is the same petición, moved on since. The alerta is reported
+  as new and replaces the old record, which would otherwise stay as a second petición.
 - **PII:** the older notes are SII's free text and may name a functionary or a third party. They go
-  out verbatim, like `mensaje`, and the MCP description says so. The receipt keeps counts only.
+  out verbatim, like `mensaje`; the CLI help and the MCP description say so. The receipt keeps counts only.
 
 ## Alternatives Considered
 

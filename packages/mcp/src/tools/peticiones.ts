@@ -22,7 +22,8 @@ export function registerPeticionesTools(server: McpServer, runtime: Runtime): vo
         'del contribuyente). Devuelve número (id interno del SII), folio (el que el SII muestra ' +
         'en pantalla), materia, estado actual y el historial; incluye el mensaje textual del ' +
         'SII cuando existe (qué falta / por qué). Body-RUT: usa rut para una empresa ' +
-        'representada. Expone datos personales/tributarios del contribuyente.',
+        'representada. Expone datos personales/tributarios del contribuyente; los mensajes son ' +
+        'texto libre del SII y pueden nombrar a un funcionario o a un tercero.',
       inputSchema: {
         rut: z.string().optional(),
       },

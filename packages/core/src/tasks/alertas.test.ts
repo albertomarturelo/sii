@@ -75,8 +75,8 @@ const F29_MIXED: F29Script = {
   '2026-05': [{ estadoDeclaracionId: 99, estado: 'Estado sintético', folio: null }],
 };
 
-// Older steps, as SII sends them (newest first). The first two share one instant with each other;
-// an old note is free text and may name a functionary.
+// The steps before the latest one, as SII sends them (newest first). « Admitida » and
+// « Recepcionada » share one instant; an old note is free text and may name a functionary.
 const PASOS_ANTERIORES = [
   {
     glosa: 'Petición Admitida por SII',
@@ -105,11 +105,30 @@ const peticionesBody = (materiaGlosa: string | null): string =>
     },
   ]);
 const PETICIONES = peticionesBody('Materia sintética');
+// Closed: SII writes « Cerrada » and « Generada » with one instant, the estado in force first.
+const PETICION_CERRADA = encodeOk([
+  {
+    numero: 42,
+    materiaGlosa: 'Materia sintética',
+    estados: [
+      {
+        glosa: 'Petición Cerrada',
+        fechaMs: new Date('2026-10-05T18:20:07Z').getTime(),
+        nota: 'Nota de cierre sintética.',
+      },
+      {
+        glosa: 'Petición Generada',
+        fechaMs: new Date('2026-10-05T18:20:07Z').getTime(),
+        nota: 'Otra nota sintética.',
+      },
+    ],
+  },
+]);
 
 interface Script {
   f29?: F29Script | 'empty';
   f22?: 'ok' | 'down';
-  peticiones?: 'ok' | 'rate_limited' | 'sin_materia';
+  peticiones?: 'ok' | 'rate_limited' | 'sin_materia' | 'cerrada';
   now?: Date;
   dead?: boolean;
   /** Mi SII `DatosCntrNow.contribuyente` extras (the F29 window and regime); none ⇒ no bounds. */
@@ -191,6 +210,7 @@ function makeRuntime(s: Script = {}): { rt: Runtime; calls: string[] } {
           if (s.bug) throw new TypeError('bug sintético');
           if (s.peticiones === 'rate_limited')
             throw new RateLimitError('Demasiadas consultas (sintético).');
+          if (s.peticiones === 'cerrada') return PETICION_CERRADA;
           return s.peticiones === 'sin_materia' ? peticionesBody(null) : PETICIONES;
         },
       },
@@ -332,6 +352,18 @@ describe('alertas (ADR-030; fakes, synthetic data, no SII)', () => {
     // Outside the id, and no request added.
     expect(a!.id).toBe('peticion:42:2026-10-02T12:00:00.000Z');
     expect(calls).toEqual(['peticiones']);
+  });
+
+  it('two steps of the newest instant: the alerta is the one SII sends first', async () => {
+    const { rt } = makeRuntime({ peticiones: 'cerrada' });
+    await seed(rt);
+    const [a] = (await alertas(rt, { fuentes: 'peticiones' })).alertas;
+    expect(a).toMatchObject({
+      id: 'peticion:42:2026-10-05T18:20:07.000Z',
+      estado: 'Petición Cerrada',
+      mensaje: 'Nota de cierre sintética.',
+    });
+    expect(a!.timeline!.map((e) => e.estado)).toEqual(['Petición Cerrada', 'Petición Generada']);
   });
 
   it('every alerta outside peticiones has a null materia and timeline (#330)', async () => {

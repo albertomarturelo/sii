@@ -111,8 +111,8 @@ describe('sii alertas command (fake runtime, no SII)', () => {
       },
     ]);
     const out = await run(rt, 'alertas', '--fuentes', 'peticiones');
-    expect(out).toContain('↳ 2026-02-01  Petición Recepcionada por el SII');
-    expect(out).not.toContain('↳ 2026-02-10'); // the latest step is the alerta's own line
+    expect(out).toContain('• 2026-02-01  Petición Recepcionada por el SII');
+    expect(out).not.toContain('• 2026-02-10'); // the latest step is the alerta's own line
   });
 
   it('--desde reaches the task', async () => {
