@@ -4,6 +4,26 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.32.0 — 2026-12-28
+
+### Breaking
+
+- **`Peticion.numero` is `petcId`, the petición's own id** (#191, ADR-020 amendment). It was
+  `etptId`, the id of its latest estado, which changed on every transition. `Alerta.peticion` and
+  the `peticion:<numero>:<fecha>` ids change with it, once; the root changelog says how to move
+  stored ids over.
+
+### Added
+
+- **`Peticion.folio`** (#191), `string | null`: the folio SII shows on screen, trimmed.
+- **`Alerta.timeline`** (#349, ADR-030 amendment), `readonly EstadoPeticion[] | null`: every step of
+  the petición, newest first, `fecha` the full instant; `null` outside `peticion_estado`. Same read,
+  outside the id, never in the audit. Two steps of one instant keep SII's order.
+
+### Fixed
+
+- `peticionesList` throws `PeticionesError` on a petición without its id; it dropped the row.
+
 ## 0.31.0 — 2026-12-25
 
 ### Added
