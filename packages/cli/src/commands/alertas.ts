@@ -49,7 +49,8 @@ export function registerAlertas(program: Command, runtime: Runtime): void {
         'el SII registra y no avisa: observaciones del F22 (últimos 3 años tributarios), F29 ' +
         'guardados sin enviar, rechazados o sin declarar (últimos 12 períodos, desde tu inicio de ' +
         'actividades y según tu vencimiento: día 12 o 20) y el último estado de tus peticiones ' +
-        'administrativas (con su materia y su historial), y las cuotas de contribuciones vencidas o que ' +
+        'administrativas (con su materia y su historial), y las cuotas de contribuciones ' +
+        'vencidas o que ' +
         'vencen en 30 días. Para una cuenta solo de segunda categoría (honorarios), un mes sin ' +
         'F29 se avisa solo si sus boletas emitidas llevan retención del emisor (una consulta de ' +
         'boletas más por mes candidato). Solo lectura. Con todas las fuentes son ' +

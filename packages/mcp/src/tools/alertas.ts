@@ -21,7 +21,8 @@ export function registerAlertasTools(server: McpServer, runtime: Runtime): void 
         'una consulta de boletas más por mes candidato; dentro de su inicio ' +
         'de actividades / término de giro y según su vencimiento día 12 o 20, con fechas de ' +
         'vencimiento estimadas), el último estado de las peticiones administrativas (con su ' +
-        'materia y, en timeline, su historial del más nuevo al más antiguo) y las cuotas de contribuciones (bienes raíces) vencidas o que vencen en 30 ' +
+        'materia y, en timeline, su historial del más nuevo al más antiguo) y las ' +
+        'cuotas de contribuciones (bienes raíces) vencidas o que vencen en 30 ' +
         'días. Cada ' +
         'alerta trae un id estable: guarda los vistos y avisa solo de los nuevos. fuentes ' +
         'elige qué leer: todas son ~20 consultas pausadas al SII (~20 s), así que una rutina ' +
