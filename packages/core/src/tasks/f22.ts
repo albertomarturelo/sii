@@ -325,7 +325,7 @@ export async function f22Historial(
 // --- Información de terceros (#183; contract: sii-contract/f22.md « Terceros ») ----------
 
 /** At most this many detalle pages per call (300 rows, ~30 s paced). A bigger DJ comes back
- *  `incompleto` with `paginasLeidas`, and the rest is read with `pagina`: one unattended call
+ *  `incompleto` with `siguientePagina`, and the rest is read with `desdePagina`: one unattended call
  *  never turns into hundreds of POSTs (ADR-004: never hammer SII). */
 const MAX_PAGINAS_TERCEROS = 30;
 
@@ -423,12 +423,41 @@ export async function f22Terceros(
   }
 }
 
-/** One DJ's rows. Without `pagina` it reads every page (⌈registros/10⌉, paced, capped at
- *  `MAX_PAGINAS_TERCEROS`); with `pagina`, exactly that page (one call).
+/** The pages one call asks for: `hasta: null` is « to the last one ». */
+function parseRangoPaginas(args: {
+  pagina?: string | number;
+  desdePagina?: string | number;
+  hastaPagina?: string | number;
+}): { desde: number; hasta: number | null } {
+  if (args.pagina !== undefined) {
+    if (args.desdePagina !== undefined || args.hastaPagina !== undefined) {
+      throw new ValidationError('Pide una sola página o un rango de páginas, no ambos.');
+    }
+    const pagina = parsePagina(args.pagina);
+    return { desde: pagina, hasta: pagina };
+  }
+  const desde = args.desdePagina !== undefined ? parsePagina(args.desdePagina) : 1;
+  const hasta = args.hastaPagina !== undefined ? parsePagina(args.hastaPagina) : null;
+  if (hasta !== null && hasta < desde) {
+    throw new ValidationError(`Rango de páginas inválido: ${desde} a ${hasta}.`);
+  }
+  return { desde, hasta };
+}
+
+/** One DJ's rows. By default every page (⌈registros/10⌉, paced); `desdePagina` / `hastaPagina`
+ *  bound it, both inclusive and either one alone, and `pagina` is exactly one. A call reads at most
+ *  `MAX_PAGINAS_TERCEROS` pages. The own identity is resolved ONCE per call, so on a restored
+ *  session a range costs one Mi SII read where page-by-page calls cost one each (#310).
  *
  *  PER-PAGE RESILIENCE, like `f22Historial`'s folios: a page SII fails is recorded verbatim in
- *  `paginasConError` and the other pages are kept; `incompleto` says some page was not read.
- *  Page 1 carries the total, so its failure, like a session-level one, aborts the read. */
+ *  `paginasConError` and the other pages are kept; `incompleto` says some page ASKED FOR was not
+ *  read (`paginas` is the DJ's total). The first page of the call carries that total, so its
+ *  failure, like a session-level one, aborts the read.
+ *
+ *  `siguientePagina` is where the next call starts when the cap cut this one, else `null`. It skips
+ *  the failed pages: they are reported, never re-read (ADR-004).
+ *
+ *  A first page past the end answers `registros: 0, paginas: 0`: it does not mean the DJ is empty. */
 export interface F22TercerosDetalle {
   readonly rut: string;
   readonly anio: string;
@@ -439,15 +468,22 @@ export interface F22TercerosDetalle {
   readonly filas: readonly FilaTercero[];
   readonly paginasConError: readonly { pagina: number; error: string }[];
   readonly incompleto: boolean;
+  readonly siguientePagina: number | null;
 }
 
 export async function f22TercerosDetalle(
   runtime: Runtime,
-  args: { anio: string | number; dj: string | number; pagina?: string | number },
+  args: {
+    anio: string | number;
+    dj: string | number;
+    pagina?: string | number;
+    desdePagina?: string | number;
+    hastaPagina?: string | number;
+  },
 ): Promise<F22TercerosDetalle> {
-  const anio = Anio.parse(args.anio); // all three validated before any session opens
+  const anio = Anio.parse(args.anio); // all validated before any session opens
   const dj = parseDj(args.dj);
-  const pagina = args.pagina !== undefined ? parsePagina(args.pagina) : undefined;
+  const { desde, hasta } = parseRangoPaginas(args);
   await assertSelfOperatingTerceros(runtime);
   const start = runtime.clock.now().getTime();
   try {
@@ -455,28 +491,28 @@ export async function f22TercerosDetalle(
       const propio = await identidadPropia(runtime, session, ctx.sessionRut);
       const read = (p: number) =>
         fetchF22TercerosDetalle(session, { rut: propio.rut, anio, dj, pagina: p, propio });
-      const first = await read(pagina ?? 1);
-      // A page past the end answers `cantRegistros: 0` (observed), so with an out-of-range
-      // `pagina` the totals read 0 too.
+      const first = await read(desde);
+      // A page past the end answers `cantRegistros: 0` (observed), so when the first page
+      // asked for is out of range the totals read 0 too.
       const paginas = Math.ceil(first.registros / TERCEROS_PAGE_SIZE);
       const filas: FilaTercero[] = [...first.filas];
-      const paginasLeidas = [pagina ?? 1];
+      const paginasLeidas = [desde];
       const paginasConError: { pagina: number; error: string }[] = [];
-      if (pagina === undefined) {
-        for (let p = 2; p <= Math.min(paginas, MAX_PAGINAS_TERCEROS); p++) {
-          await runtime.clock.sleep(pacingMs()); // pace each page (ADR-004)
-          try {
-            filas.push(...(await read(p)).filas);
-            paginasLeidas.push(p);
-          } catch (e) {
-            // One page's SII error is recorded verbatim and skipped; a session-level failure is
-            // not an F22Error and aborts the read.
-            if (e instanceof F22Error) {
-              paginasConError.push({ pagina: p, error: e.message });
-              continue;
-            }
-            throw e;
+      const ultima = Math.min(hasta ?? paginas, paginas); // the last page asked for that exists
+      const tope = desde + MAX_PAGINAS_TERCEROS - 1;
+      for (let p = desde + 1; p <= Math.min(ultima, tope); p++) {
+        await runtime.clock.sleep(pacingMs()); // pace each page (ADR-004)
+        try {
+          filas.push(...(await read(p)).filas);
+          paginasLeidas.push(p);
+        } catch (e) {
+          // One page's SII error is recorded verbatim and skipped; a session-level failure is
+          // not an F22Error and aborts the read.
+          if (e instanceof F22Error) {
+            paginasConError.push({ pagina: p, error: e.message });
+            continue;
           }
+          throw e;
         }
       }
       return {
@@ -488,9 +524,8 @@ export async function f22TercerosDetalle(
         paginasLeidas,
         filas,
         paginasConError,
-        // With `pagina` the one page was read or the call threw, so only a full read can fall short.
-        incompleto:
-          paginasConError.length > 0 || (pagina === undefined && paginas > MAX_PAGINAS_TERCEROS),
+        incompleto: paginasConError.length > 0 || ultima > tope,
+        siguientePagina: ultima > tope ? tope + 1 : null,
       };
     });
     audit(runtime, 'f22_terceros_detalle', 'ok', {

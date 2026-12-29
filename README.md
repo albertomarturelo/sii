@@ -477,7 +477,7 @@ VENTAS no tiene secciones.
 | `sii f22 formulario <año>` | Formulario F22 completo, agrupado (ingresos/deducciones/retenciones/resultado) |
 | `sii f22 observaciones <año> [--folio]` | Observaciones/inconsistencias del F22 |
 | `sii f22 historial <año> [--folio]` | Línea de tiempo de eventos del F22 (devoluciones, giros, rectificatorias) |
-| `sii f22 terceros <año> [--dj <código>] [--pagina <n>]` | Lo que informaron sobre ti tus agentes retenedores e informantes (DJ): sin `--dj`, el resumen por DJ (una consulta); con `--dj`, sus filas |
+| `sii f22 terceros <año> [--dj <código>] [--pagina <n> \| [--desde-pagina <n>] [--hasta-pagina <n>]]` | Lo que informaron sobre ti tus agentes retenedores e informantes (DJ): sin `--dj`, el resumen por DJ (una consulta); con `--dj`, sus filas |
 | `sii f29 formulario <periodo> [--presentada] [--folio]` | Propuesta de IVA (F29) etiquetada + agrupada; con `--presentada`, el formulario presentado, por folio |
 | `sii f29 overview <desde> <hasta> \| <año>` | Posición de IVA mes a mes en un rango |
 | `sii f29 status <periodo>` | Estado del F29 de un mes |

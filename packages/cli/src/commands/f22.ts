@@ -58,6 +58,13 @@ const printCampos = (campos: readonly CampoTercero[], indent: string): void => {
     if (c.valor !== null) out(`${indent}${c.columna}: ${valorTercero(c.valor)}`);
 };
 
+interface TercerosOpts {
+  dj?: string;
+  pagina?: string;
+  desdePagina?: string;
+  hastaPagina?: string;
+}
+
 export function registerF22(program: Command, runtime: Runtime): void {
   const f22 = program.command('f22').description('Declaración Anual de Renta (F22).');
 
@@ -214,10 +221,15 @@ export function registerF22(program: Command, runtime: Runtime): void {
     .argument('<año>', 'Año tributario (YYYY); 2026 = ingresos de 2025.')
     .option('--dj <código>', 'Código de la DJ cuyas filas leer (p. ej. 1887).')
     .option('--pagina <n>', 'Solo esa página de 10 filas (requiere --dj; por defecto: todas).')
-    .action(async (anioArg: string, opts: { dj?: string; pagina?: string }) => {
+    .option('--desde-pagina <n>', 'Desde esa página (requiere --dj; por defecto: la primera).')
+    .option('--hasta-pagina <n>', 'Hasta esa página, incluida (requiere --dj; máximo 30 por vez).')
+    .action(async (anioArg: string, opts: TercerosOpts) => {
       if (opts.dj === undefined) {
         // The resumen is one call with no pages; a page number without a DJ selects nothing.
         if (opts.pagina !== undefined) throw new ValidationError('El --pagina requiere --dj.');
+        if (opts.desdePagina !== undefined || opts.hastaPagina !== undefined) {
+          throw new ValidationError('El --desde-pagina y el --hasta-pagina requieren --dj.');
+        }
         const r = await f22Terceros(runtime, { anio: anioArg });
         emit(r, () => {
           out(`F22 ${r.anio} — ${fmtRut(r.rut)} (información de terceros)`);
@@ -233,6 +245,8 @@ export function registerF22(program: Command, runtime: Runtime): void {
         anio: anioArg,
         dj: opts.dj,
         ...(opts.pagina !== undefined ? { pagina: opts.pagina } : {}),
+        ...(opts.desdePagina !== undefined ? { desdePagina: opts.desdePagina } : {}),
+        ...(opts.hastaPagina !== undefined ? { hastaPagina: opts.hastaPagina } : {}),
       });
       emit(r, () => {
         out(`F22 ${r.anio} — ${fmtRut(r.rut)} (DJ ${r.dj}, información de terceros)`);
@@ -250,8 +264,12 @@ export function registerF22(program: Command, runtime: Runtime): void {
         );
         // SII failed a page: surface it verbatim, never hide it (ADR-004).
         for (const pe of r.paginasConError) out(`  ⚠ página ${pe.pagina}: ${pe.error}`);
-        if (r.incompleto && r.paginasConError.length === 0) {
-          out(`  ⚠ incompleto: lee el resto con --pagina <n> (hasta ${r.paginas}).`);
+        if (r.siguientePagina !== null) {
+          const hasta = opts.hastaPagina !== undefined ? ` --hasta-pagina ${opts.hastaPagina}` : '';
+          out(
+            `  ⚠ incompleto: sigue con --desde-pagina ${r.siguientePagina}${hasta} ` +
+              `(la DJ tiene ${r.paginas}).`,
+          );
         }
       });
     });

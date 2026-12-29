@@ -873,6 +873,111 @@ describe('f22 tasks (fakes, no SII)', () => {
     expect(res.incompleto).toBe(true);
   });
 
+  it('f22TercerosDetalle reads a range on a restored session with ONE Mi SII read (#310)', async () => {
+    const { rt, posts, miSiiReads } = tercerosRuntime((page) =>
+      detallePage(95, folios(page * 10 - 9, 10)),
+    );
+    await restore(rt);
+    const res = await f22TercerosDetalle(rt, {
+      anio: '2026',
+      dj: '1891',
+      desdePagina: '4',
+      hastaPagina: 6,
+    });
+    expect(miSiiReads()).toBe(1);
+    expect((posts as { page: number }[]).map((p) => p.page)).toEqual([4, 5, 6]);
+    expect(slept(rt)).toEqual([1000, 1000, 1000]); // after Mi SII, then between pages
+    expect(res).toMatchObject({
+      registros: 95,
+      paginas: 10,
+      paginasLeidas: [4, 5, 6],
+      incompleto: false, // every page asked for was read; `paginas` says there are more
+    });
+    expect(res.filas.map((f) => f.folio)).toEqual(folios(31, 30));
+  });
+
+  it.each([
+    ['only hastaPagina', { hastaPagina: 2 }, [1, 2]],
+    ['only desdePagina', { desdePagina: 9 }, [9, 10]],
+    ['hastaPagina past the end', { desdePagina: 9, hastaPagina: 99 }, [9, 10]],
+    ['a range of one page', { desdePagina: 3, hastaPagina: 3 }, [3]],
+  ])('f22TercerosDetalle: %s', async (_, rango, leidas) => {
+    const { rt, posts } = tercerosRuntime((page) => detallePage(95, folios(page * 10 - 9, 1)));
+    await seed(rt);
+    const res = await f22TercerosDetalle(rt, { anio: '2026', dj: '1891', ...rango });
+    expect(res.paginasLeidas).toEqual(leidas);
+    expect(posts).toHaveLength(leidas.length);
+    expect(res.incompleto).toBe(false);
+  });
+
+  it('f22TercerosDetalle caps a range at 30 pages from its start (`incompleto`)', async () => {
+    const { rt, posts } = tercerosRuntime((page) => detallePage(500, folios(page * 10 - 9, 1)));
+    await seed(rt);
+    const args = { anio: '2026', dj: '1891', desdePagina: 11 };
+    const res = await f22TercerosDetalle(rt, { ...args, hastaPagina: 41 });
+    expect(posts).toHaveLength(30);
+    expect(res.paginasLeidas.at(-1)).toBe(40);
+    expect(res).toMatchObject({ incompleto: true, siguientePagina: 41 });
+    const justo = await f22TercerosDetalle(rt, { ...args, hastaPagina: 40 });
+    expect(justo).toMatchObject({ incompleto: false, siguientePagina: null });
+  });
+
+  it.each([
+    ['the last page before the cap', 400, 30, 31],
+    ['the last page of the DJ', 100, 10, null],
+  ])('f22TercerosDetalle: %s failing is never offered again', async (_, total, mala, siguiente) => {
+    const { rt } = tercerosRuntime((page) =>
+      page === mala
+        ? { data: null, metaData: { errors: [{ id: '1', descripcion: 'Servicio no disponible' }] } }
+        : detallePage(total, folios(page * 10 - 9, 1)),
+    );
+    await seed(rt);
+    const res = await f22TercerosDetalle(rt, { anio: '2026', dj: '1891' });
+    expect(res.paginasConError.map((p) => p.pagina)).toEqual([mala]);
+    expect(res).toMatchObject({ incompleto: true, siguientePagina: siguiente });
+  });
+
+  it('f22TercerosDetalle: a range keeps the other pages when one fails', async () => {
+    const { rt } = tercerosRuntime((page) =>
+      page === 5
+        ? { data: null, metaData: { errors: [{ id: '1', descripcion: 'Servicio no disponible' }] } }
+        : detallePage(95, folios(page * 10 - 9, 10)),
+    );
+    await seed(rt);
+    const res = await f22TercerosDetalle(rt, {
+      anio: '2026',
+      dj: '1891',
+      desdePagina: 4,
+      hastaPagina: 6,
+    });
+    expect(res.paginasLeidas).toEqual([4, 6]);
+    expect(res.paginasConError).toEqual([{ pagina: 5, error: 'Servicio no disponible' }]);
+    expect(res.incompleto).toBe(true);
+  });
+
+  it('f22TercerosDetalle: a range that starts past the end is empty, one call', async () => {
+    const { rt, posts } = tercerosRuntime(() => detallePage(0, []));
+    await seed(rt);
+    const res = await f22TercerosDetalle(rt, { anio: '2026', dj: '1891', desdePagina: 50 });
+    expect(posts).toHaveLength(1);
+    expect(res).toMatchObject({ registros: 0, paginas: 0, filas: [], incompleto: false });
+  });
+
+  it.each([
+    { pagina: 2, desdePagina: 1 },
+    { pagina: 2, hastaPagina: 3 },
+    { desdePagina: 5, hastaPagina: 4 },
+    { desdePagina: 0 },
+    { hastaPagina: 'x' },
+  ])('f22TercerosDetalle refuses %j before any session', async (rango) => {
+    const { rt, posts, miSiiReads } = tercerosRuntime(() => ({}));
+    await restore(rt);
+    await expect(
+      f22TercerosDetalle(rt, { anio: '2026', dj: '1887', ...rango }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect([posts.length, miSiiReads()]).toEqual([0, 0]);
+  });
+
   it('f22TercerosDetalle validates anio / dj / pagina before any session', async () => {
     const { rt, posts } = tercerosRuntime(() => ({}));
     await seed(rt);
