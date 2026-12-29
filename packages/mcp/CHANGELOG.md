@@ -9,6 +9,18 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.33.0 — 2026-12-28
+
+### Added
+
+- **`peticiones_materias`** (#191): código and glosa of the materias SII's form offers for a new
+  petición, to recommend one from that list only. Read only, no arguments, no taxpayer data.
+
+### Fixed
+
+- `peticiones_list` and the peticiones of `alertas` recover when SII redeploys the app behind them
+  (#351).
+
 ## 0.32.0 — 2026-12-28
 
 ### Breaking

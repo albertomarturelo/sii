@@ -9,6 +9,19 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.33.0 — 2026-12-28
+
+### Added
+
+- **`sii peticiones materias`** (#191): código and glosa of the materias SII's form offers for a new
+  petición. Read only; needs a session, no `--rut`.
+
+### Fixed
+
+- `sii peticiones list` and the peticiones of `sii alertas` recover when SII redeploys the app behind
+  them (#351).
+- `sii peticiones list --help` says which RUT it reads.
+
 ## 0.32.0 — 2026-12-28
 
 ### Breaking

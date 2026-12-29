@@ -4,6 +4,22 @@ All notable changes to `@albertomarturelo/sii-core` are documented here. The for
 loosely based on [Keep a Changelog](https://keepachangelog.com/); the package is
 pre-1.0, so MINOR bumps may carry breaking changes (pin or use `~` downstream).
 
+## 0.33.0 — 2026-12-28
+
+### Added
+
+- **`peticionesMaterias(runtime)`** (#191, ADR-020 amendment): the materias of SII's form for a new
+  petición, `{ materias: { codigo, glosa }[] }`, in SII's order. Needs a session, takes no RUT. An
+  empty or incomplete catalog throws `PeticionesError`. New types `MateriaPeticion` and
+  `MateriasResult`.
+
+### Fixed
+
+- `peticionesList` and the `peticiones` source of `alertas` (#351, ADR-020 amendment): a stale
+  serialization policy is recognised by the `500` SISPAD really answers, the service's own policy is
+  re-read from the permutation, and the read is resent once, only if the policy changed. Any other
+  failure throws `PeticionesError` with SII's text.
+
 ## 0.32.0 — 2026-12-28
 
 ### Breaking

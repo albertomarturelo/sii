@@ -23,12 +23,26 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
-- Added: `sii peticiones materias` / `peticiones_materias` / `peticionesMaterias` list the materias
-  SII's form offers for a new petición administrativa (`codigo`, `glosa`), so an assistant can
-  recommend the right one. Read only; needs a session, takes no RUT. (#191, ADR-020 amendment)
-- Fixed: `peticiones list` and the peticiones of `alertas` recover on their own when SII redeploys
-  the app behind them. The recovery waited for an answer SII does not send, so it could not run. A
-  failure on SII's side now gives SII's message, not « scraper roto ». (ADR-020 amendment)
+## 0.33.0 — 2026-12-28 — La materia
+
+A minor release: the materias you can choose for a petición administrativa, and peticiones that keep
+working after SII redeploys their app.
+
+**Added: `peticiones materias` (#191, PR #351, ADR-020 amendment).** SII's form for a new petición
+asks for a materia from a long list, and many common requests have no obvious one.
+- `sii peticiones materias` / `peticiones_materias` / `peticionesMaterias` return that list, `codigo`
+  and `glosa`, in SII's order, so an assistant can recommend one, or say that none fits.
+- A public catalog, but SII serves it only to a session. It is about no RUT: there is no `--rut`.
+- Read only: it does not file a petición.
+
+**Fixed: `peticiones list` and the peticiones of `alertas` recover from a SII redeploy (PR #351,
+ADR-020 amendment).** SII identifies its service with a key that changes when it redeploys the app.
+The code meant to re-read that key waited for an answer SII does not send, so it could not run, and
+both would have failed until a new version. Now the key is re-read from SII's own page and the read is
+sent once more, only when the key changed. When the failure is SII's, you get SII's message instead
+of « scraper roto ».
+
+A MINOR: one Added line. Nothing breaks.
 
 ## 0.32.0 — 2026-12-28 — El mismo número
 
