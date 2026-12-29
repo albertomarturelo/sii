@@ -427,6 +427,23 @@ describe('sii f22 command (fake runtime, no SII)', () => {
     // the 30-page cap: --human says where to go on
     const out = await run(rt, ...base, '--desde-pagina', '2', '--human');
     expect(out).toContain('sigue con --desde-pagina 32 (la DJ tiene 40)');
+    const acotado = await run(rt, ...base, '--hasta-pagina', '35', '--human');
+    expect(acotado).toContain('sigue con --desde-pagina 31 --hasta-pagina 35');
+  });
+
+  it('f22 terceros --human: a failed page does not hide the pages left to read', async () => {
+    const rt = tercerosRuntime((page) => {
+      if (page === 30) {
+        return { data: null, metaData: { errors: [{ id: '1', descripcion: 'No disponible' }] } };
+      }
+      const p = structuredClone(DETALLE);
+      p.data.listDetalle.DETALLE.detalle.cantRegistros = 400;
+      return p;
+    });
+    await seed(rt);
+    const out = await run(rt, 'f22', 'terceros', '2026', '--dj', '1887', '--human');
+    expect(out).toContain('⚠ página 30: No disponible');
+    expect(out).toContain('sigue con --desde-pagina 31 (la DJ tiene 40)');
   });
 
   it.each(['--desde-pagina', '--hasta-pagina'])('f22 terceros %s requires --dj', async (flag) => {

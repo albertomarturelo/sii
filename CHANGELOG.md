@@ -25,7 +25,8 @@ Every decision behind a release is recorded as an ADR under
 
 - Added: `sii f22 terceros --dj` / `f22_terceros` / `f22TercerosDetalle` read a range of pages
   (`--desde-pagina` / `--hasta-pagina`, `desdePagina` / `hastaPagina`; at most 30 per call). On a
-  restored session a range costs one Mi SII read, where a call per page costs one each. (#310)
+  restored session a range costs one Mi SII read, where a call per page costs one each. The new
+  `siguientePagina` says where to go on when the cap cut the read. (#310)
 
 ## 0.33.0 — 2026-12-28 — La materia
 

@@ -264,9 +264,12 @@ export function registerF22(program: Command, runtime: Runtime): void {
         );
         // SII failed a page: surface it verbatim, never hide it (ADR-004).
         for (const pe of r.paginasConError) out(`  ⚠ página ${pe.pagina}: ${pe.error}`);
-        if (r.incompleto && r.paginasConError.length === 0) {
-          const siguiente = (r.paginasLeidas.at(-1) ?? 0) + 1;
-          out(`  ⚠ incompleto: sigue con --desde-pagina ${siguiente} (la DJ tiene ${r.paginas}).`);
+        if (r.siguientePagina !== null) {
+          const hasta = opts.hastaPagina !== undefined ? ` --hasta-pagina ${opts.hastaPagina}` : '';
+          out(
+            `  ⚠ incompleto: sigue con --desde-pagina ${r.siguientePagina}${hasta} ` +
+              `(la DJ tiene ${r.paginas}).`,
+          );
         }
       });
     });

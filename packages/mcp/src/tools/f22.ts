@@ -131,7 +131,9 @@ export function registerF22Tools(server: McpServer, runtime: Runtime): void {
         '(p. ej. B102) y cuadrar antes de una rectificatoria. Sin `dj`: el resumen por DJ con sus ' +
         'totales, UNA consulta al SII; empieza por ahí. Con `dj`: las filas de esa DJ (todas las ' +
         'páginas de 10, hasta 30 por llamada; `pagina` lee solo una y `desdePagina`/`hastaPagina` un ' +
-        'rango; si `paginas` es mayor que la última leída, sigue desde ahí), cada una con folio, declarante, fecha, ' +
+        'rango; si `siguientePagina` no es null, faltan páginas: sigue con ese `desdePagina`; las de ' +
+        '`paginasConError` fallaron en el SII: dilo y no las vuelvas a pedir; `registros` 0 al partir ' +
+        'después de la última página no significa que la DJ esté vacía), cada una con folio, declarante, fecha, ' +
         'estado ("No Observada"…) y `campos` [{columna, valor}] según las columnas de esa DJ. ' +
         'EXPONE DATOS DE TERCEROS: el RUT y el nombre de cada declarante, que puede ser una ' +
         'persona natural (p. ej. un empleador). De las filas se omiten tu RUT y las columnas del ' +

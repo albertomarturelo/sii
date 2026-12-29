@@ -917,9 +917,24 @@ describe('f22 tasks (fakes, no SII)', () => {
     const res = await f22TercerosDetalle(rt, { ...args, hastaPagina: 41 });
     expect(posts).toHaveLength(30);
     expect(res.paginasLeidas.at(-1)).toBe(40);
-    expect(res.incompleto).toBe(true);
+    expect(res).toMatchObject({ incompleto: true, siguientePagina: 41 });
     const justo = await f22TercerosDetalle(rt, { ...args, hastaPagina: 40 });
-    expect(justo.incompleto).toBe(false);
+    expect(justo).toMatchObject({ incompleto: false, siguientePagina: null });
+  });
+
+  it.each([
+    ['the last page before the cap', 400, 30, 31],
+    ['the last page of the DJ', 100, 10, null],
+  ])('f22TercerosDetalle: %s failing is never offered again', async (_, total, mala, siguiente) => {
+    const { rt } = tercerosRuntime((page) =>
+      page === mala
+        ? { data: null, metaData: { errors: [{ id: '1', descripcion: 'Servicio no disponible' }] } }
+        : detallePage(total, folios(page * 10 - 9, 1)),
+    );
+    await seed(rt);
+    const res = await f22TercerosDetalle(rt, { anio: '2026', dj: '1891' });
+    expect(res.paginasConError.map((p) => p.pagina)).toEqual([mala]);
+    expect(res).toMatchObject({ incompleto: true, siguientePagina: siguiente });
   });
 
   it('f22TercerosDetalle: a range keeps the other pages when one fails', async () => {

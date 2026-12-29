@@ -325,7 +325,7 @@ export async function f22Historial(
 // --- Información de terceros (#183; contract: sii-contract/f22.md « Terceros ») ----------
 
 /** At most this many detalle pages per call (300 rows, ~30 s paced). A bigger DJ comes back
- *  `incompleto` with `paginasLeidas`, and the rest is read with `desdePagina`: one unattended call
+ *  `incompleto` with `siguientePagina`, and the rest is read with `desdePagina`: one unattended call
  *  never turns into hundreds of POSTs (ADR-004: never hammer SII). */
 const MAX_PAGINAS_TERCEROS = 30;
 
@@ -449,11 +449,15 @@ function parseRangoPaginas(args: {
  *  `MAX_PAGINAS_TERCEROS` pages. The own identity is resolved ONCE per call, so on a restored
  *  session a range costs one Mi SII read where page-by-page calls cost one each (#310).
  *
- *
  *  PER-PAGE RESILIENCE, like `f22Historial`'s folios: a page SII fails is recorded verbatim in
  *  `paginasConError` and the other pages are kept; `incompleto` says some page ASKED FOR was not
  *  read (`paginas` is the DJ's total). The first page of the call carries that total, so its
- *  failure, like a session-level one, aborts the read. */
+ *  failure, like a session-level one, aborts the read.
+ *
+ *  `siguientePagina` is where the next call starts when the cap cut this one, else `null`. It skips
+ *  the failed pages: they are reported, never re-read (ADR-004).
+ *
+ *  A first page past the end answers `registros: 0, paginas: 0`: it does not mean the DJ is empty. */
 export interface F22TercerosDetalle {
   readonly rut: string;
   readonly anio: string;
@@ -464,6 +468,7 @@ export interface F22TercerosDetalle {
   readonly filas: readonly FilaTercero[];
   readonly paginasConError: readonly { pagina: number; error: string }[];
   readonly incompleto: boolean;
+  readonly siguientePagina: number | null;
 }
 
 export async function f22TercerosDetalle(
@@ -520,6 +525,7 @@ export async function f22TercerosDetalle(
         filas,
         paginasConError,
         incompleto: paginasConError.length > 0 || ultima > tope,
+        siguientePagina: ultima > tope ? tope + 1 : null,
       };
     });
     audit(runtime, 'f22_terceros_detalle', 'ok', {
