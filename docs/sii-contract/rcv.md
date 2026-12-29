@@ -163,7 +163,7 @@ Registro (`data`, `totDocRes`, `tieneEmisorAgresivo`, `pDB`, `verF29`, `dataCabe
 `metaData`, `respEstado`), so it reads as an empty result.
 
 **Still to observe** on an account with a factura received less than 8 days ago and no answer
-(the issue stays open for it):
+(#337 was closed with these noted):
 
 - which `ptributario` lists a pending document (the período of its emisión, or of its
   recepción);
