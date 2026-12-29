@@ -22,11 +22,12 @@ export interface EstadoSpec {
   readonly nota?: string | null;
 }
 export interface PetSpec {
-  readonly numero: number;
+  /** `petcId`; null => a row without its id (a changed shape). */
+  readonly numero: number | null;
   /** `petcFolio`; omitted => null on the wire. */
   readonly folio?: string | null;
-  /** `etptId`, the id of the latest estado. Always written, and never equal to `numero`, so
-   *  reading it as the número fails the tests (#191). */
+  /** `etptId`, the id of the latest estado. Always written, and refused when equal to
+   *  `numero`, so reading it as the número fails the tests (#191). */
   readonly estadoId?: number;
   readonly materiaGlosa: string | null;
   readonly estados: readonly EstadoSpec[];
@@ -115,10 +116,12 @@ export function encodeOk(pets: readonly PetSpec[]): string {
   w.sigTok(CN.petArray.replace(/\/1$/, '')); // sig() re-adds /1
   w.int(pets.length);
   for (const p of pets) {
+    const estadoId = p.estadoId ?? (p.numero ?? 0) + 7_000_000;
+    if (estadoId === p.numero) throw new Error('fixture: estadoId must differ from numero');
     w.object(CN.pet, {
-      [PET_ESTADO_ID]: () => w.integer(p.estadoId ?? p.numero + 7_000_000),
+      [PET_ESTADO_ID]: () => w.integer(estadoId),
       [PET_FOLIO]: () => w.string(p.folio ?? null),
-      [PET_NUMERO]: () => w.integer(p.numero),
+      [PET_NUMERO]: () => (p.numero === null ? w.tokens.push(0) : w.integer(p.numero)),
       [PET_MATERIA]: () =>
         w.object(CN.materia, { [MATERIA_GLOSA]: () => w.string(p.materiaGlosa) }),
       [PET_ESTADOS]: () =>

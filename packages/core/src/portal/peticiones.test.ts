@@ -76,6 +76,24 @@ describe('peticiones facade (fakes, no SII)', () => {
     expect(await read(4500002)).toBe(900123);
   });
 
+  it('keeps SII order between estados of one instant: the first is the one in force', async () => {
+    const fechaMs = T('2026-01-25T09:00:00Z');
+    const estados = [
+      { glosa: 'Petición Cerrada', fechaMs },
+      { glosa: 'Petición Generada', fechaMs },
+      { glosa: 'Petición Recepcionada por el SII', fechaMs: T('2026-01-10T09:00:00Z') },
+    ];
+    const session = sessionReturning(() => encodeOk([{ ...ONE_PETITION[0]!, estados }]));
+    const p = (await fetchPeticiones(session, { rut: RUT })).peticiones[0]!;
+    expect(p.estadoActual).toBe('Petición Cerrada');
+    expect(p.timeline.map((e) => e.estado)).toEqual(estados.map((e) => e.glosa));
+  });
+
+  it('fails loud on a petición without its id, never an empty list', async () => {
+    const session = sessionReturning(() => encodeOk([{ ...ONE_PETITION[0]!, numero: null }]));
+    await expect(fetchPeticiones(session, { rut: RUT })).rejects.toThrow(/scraper roto/);
+  });
+
   it.each([null, '', '  '])('reads a missing folio (%j) as null', async (folio) => {
     const session = sessionReturning(() => encodeOk([{ ...ONE_PETITION[0]!, folio }]));
     const res = await fetchPeticiones(session, { rut: RUT });

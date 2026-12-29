@@ -26,7 +26,8 @@ Every decision behind a release is recorded as an ADR under
 - **Breaking** (Fixed): `peticiones list` / `peticiones_list` / `peticionesList` return the
   petición's own id in `numero`. It was the id of its latest estado, which changed on every
   transition. `alertas`' `peticion` and its `peticion:<numero>:<fecha>` ids change with it, once:
-  if you keep the numbers or the alerta ids, replace the stored ones after upgrading. (#191)
+  if you keep alerta ids, a stored one with the same `<fecha>` is the same alerta (replace it);
+  any other is news. A petición that arrives without its id is now an error, not skipped. (#191)
 - Added: `peticiones list` / `peticiones_list` / `peticionesList` carry `folio`, the one SII shows on
   screen (`null` when SII sends none). (#191)
 

@@ -79,6 +79,11 @@ deserializer assigns the members in wire order (observed 2026-12-28, same strong
 **`field[12]` is not the número (#191).** It is `etptId`, the id of the petición's latest estado,
 and `numero` read it until 2026-12-28: a plausible integer that changed on every transition.
 Checked live: `field[12]` always equals the `etptId` of the most recent estado and never `petcId`.
+A row without `petcId` is a changed shape ("scraper roto"), never skipped.
+
+**Order and ties (observed 2026-12-28).** `historial` arrives newest first, and its first entry is
+the estado in force (`etptId` = `field[12]`). `fecha` carries a real time, yet two estados can share
+one instant (« Petición Cerrada » and « Petición Generada »). SII's order decides between them.
 
 Observed estado lifecycle glosas (SII labels, non-PII — the state machine):
 

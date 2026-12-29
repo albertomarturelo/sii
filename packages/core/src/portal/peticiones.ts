@@ -58,7 +58,7 @@ export interface EstadoPeticion {
 export interface Peticion {
   /** SII's id of the petición (`petcId`): the same through its whole life. */
   readonly numero: number;
-  /** The folio SII shows for it (`petcFolio`), as SII writes it; null when SII sends none. */
+  /** The folio SII shows for it (`petcFolio`), trimmed; null when SII sends none or a blank. */
   readonly folio: string | null;
   readonly materia: string | null;
   /** The most recent state's label (the timeline entry with the latest `fecha`). */
@@ -105,7 +105,13 @@ function curateEstado(node: GwtValue): EstadoPeticion | null {
 function curatePeticion(node: GwtValue): Peticion | null {
   if (!isNode(node)) return null;
   const numero = intOf(nodeAt(node, PET.numero));
-  if (numero === null) return null; // not a PeticionTo shape → skip (guard)
+  // A petición without its id is a changed shape, never « no peticiones »: dropping the row would
+  // read as an empty list (ADR-020 « never silent wrong data »).
+  if (numero === null) {
+    throw new PeticionesError(
+      'No se pudo interpretar la respuesta de SII (scraper roto): una petición llegó sin su número.',
+    );
+  }
   const folioRaw = nodeAt(node, PET.folio);
   const folio = typeof folioRaw === 'string' ? folioRaw.trim() || null : null;
   const materiaNode = nodeAt(node, PET.materia);
@@ -116,6 +122,8 @@ function curatePeticion(node: GwtValue): Peticion | null {
   const timeline = (isNode(estadosNode) ? (estadosNode.items ?? []) : [])
     .map(curateEstado)
     .filter((e): e is EstadoPeticion => e !== null)
+    // SII sends the newest first (live, 2026-12-28), and two estados can share one instant: the
+    // stable sort keeps SII's order between them, so the first is the estado in force.
     .sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
   const estadoActual = timeline[0]?.estado ?? '';
   return {
