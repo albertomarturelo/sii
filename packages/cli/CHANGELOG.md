@@ -9,6 +9,14 @@ Versions move in **lockstep** with `@albertomarturelo/sii-core` and
 (ADR-003), so the domain detail behind each entry lives in the
 [core changelog](../core/CHANGELOG.md).
 
+## 0.34.0 — 2026-12-29
+
+### Added
+
+- **`sii f22 terceros <año> --dj <código> --desde-pagina <n> --hasta-pagina <n>`** (#310): a range of
+  pages in one call, at most 30; either flag works alone. The JSON carries `siguientePagina`, and
+  `--human` prints the flags to go on with, also when a page failed.
+
 ## 0.33.0 — 2026-12-28
 
 ### Added
