@@ -354,8 +354,30 @@ describe('@albertomarturelo/sii-mcp f22 tools (in-memory client, fake runtime, n
     expect(JSON.stringify(filas)).not.toContain('11111111'); // the root `rut` is the principal
   });
 
-  it('f22_terceros: pagina without dj is rejected', async () => {
+  it('f22_terceros passes the page range to the task', async () => {
+    const runtime = tercerosRuntime();
+    const client = await connect(runtime);
+    await testing.seedSession(runtime);
+    const call = (args: Record<string, unknown>) =>
+      client.callTool({ name: 'f22_terceros', arguments: { anio: '2026', dj: '1887', ...args } });
+    expect(JSON.parse(toolText(await call({ desdePagina: 3, hastaPagina: 4 })))).toMatchObject({
+      paginasLeidas: [3],
+    });
+    const mal = await call({ desdePagina: 4, hastaPagina: 3 });
+    expect(isError(mal)).toBe(true);
+    expect(toolText(mal)).toContain('Rango de páginas inválido: 4 a 3');
+  });
+
+  it('f22_terceros: a page or a range without dj is rejected', async () => {
     const client = await connect(makeRuntime());
+    for (const rango of [{ desdePagina: 2 }, { hastaPagina: 2 }]) {
+      const r = await client.callTool({
+        name: 'f22_terceros',
+        arguments: { anio: '2026', ...rango },
+      });
+      expect(isError(r)).toBe(true);
+      expect(toolText(r)).toContain('requieren `dj`');
+    }
     const res = await client.callTool({
       name: 'f22_terceros',
       arguments: { anio: '2026', pagina: 2 },

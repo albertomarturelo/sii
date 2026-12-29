@@ -23,6 +23,10 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- Added: `sii f22 terceros --dj` / `f22_terceros` / `f22TercerosDetalle` read a range of pages
+  (`--desde-pagina` / `--hasta-pagina`, `desdePagina` / `hastaPagina`; at most 30 per call). On a
+  restored session a range costs one Mi SII read, where a call per page costs one each. (#310)
+
 ## 0.33.0 — 2026-12-28 — La materia
 
 A minor release: the materias you can choose for a petición administrativa, and peticiones that keep

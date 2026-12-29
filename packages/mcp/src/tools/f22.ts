@@ -130,7 +130,8 @@ export function registerF22Tools(server: McpServer, runtime: Runtime): void {
         'tributario (2026 = ingresos de 2025). Sirve para explicar una observación de la F22 ' +
         '(p. ej. B102) y cuadrar antes de una rectificatoria. Sin `dj`: el resumen por DJ con sus ' +
         'totales, UNA consulta al SII; empieza por ahí. Con `dj`: las filas de esa DJ (todas las ' +
-        'páginas de 10, hasta 30; `pagina` lee solo una), cada una con folio, declarante, fecha, ' +
+        'páginas de 10, hasta 30 por llamada; `pagina` lee solo una y `desdePagina`/`hastaPagina` un ' +
+        'rango; si `paginas` es mayor que la última leída, sigue desde ahí), cada una con folio, declarante, fecha, ' +
         'estado ("No Observada"…) y `campos` [{columna, valor}] según las columnas de esa DJ. ' +
         'EXPONE DATOS DE TERCEROS: el RUT y el nombre de cada declarante, que puede ser una ' +
         'persona natural (p. ej. un empleador). De las filas se omiten tu RUT y las columnas del ' +
@@ -142,19 +143,26 @@ export function registerF22Tools(server: McpServer, runtime: Runtime): void {
         anio: z.string(),
         dj: z.string().optional(),
         pagina: z.number().int().positive().optional(),
+        desdePagina: z.number().int().positive().optional(),
+        hastaPagina: z.number().int().positive().optional(),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ anio, dj, pagina }) =>
+    ({ anio, dj, pagina, desdePagina, hastaPagina }) =>
       toolText(async () => {
         if (dj === undefined) {
           if (pagina !== undefined) throw new ValidationError('`pagina` requiere `dj`.');
+          if (desdePagina !== undefined || hastaPagina !== undefined) {
+            throw new ValidationError('`desdePagina` y `hastaPagina` requieren `dj`.');
+          }
           return JSON.stringify(await f22Terceros(runtime, { anio }), null, 2);
         }
         const r = await f22TercerosDetalle(runtime, {
           anio,
           dj,
           ...(pagina !== undefined ? { pagina } : {}),
+          ...(desdePagina !== undefined ? { desdePagina } : {}),
+          ...(hastaPagina !== undefined ? { hastaPagina } : {}),
         });
         return JSON.stringify(r, null, 2);
       }),

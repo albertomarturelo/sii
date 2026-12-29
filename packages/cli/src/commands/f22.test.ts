@@ -363,7 +363,7 @@ describe('sii f22 command (fake runtime, no SII)', () => {
     },
   };
 
-  function tercerosRuntime(): Runtime {
+  function tercerosRuntime(detalle: (page: number) => unknown = () => DETALLE): Runtime {
     return {
       ...makeF22Runtime(),
       portal: new testing.FakePortalDriver({
@@ -372,11 +372,11 @@ describe('sii f22 command (fake runtime, no SII)', () => {
           landingUrl: HOSTS.miSii,
           evaluate: datos,
           cookies: { TOKEN: 't' },
-          requestJson: (url) =>
+          requestJson: (url, options) =>
             url.includes('getAgenteRetenedor')
               ? RESUMEN
               : url.includes('getDjDetalle')
-                ? DETALLE
+                ? detalle((options?.body as { data: { page: number } }).data.page)
                 : { metaData: {}, data: null },
         },
       }),
@@ -409,6 +409,32 @@ describe('sii f22 command (fake runtime, no SII)', () => {
       campos: [{ columna: 'Monto', valor: 1500000 }],
     });
     expect(JSON.stringify(json.filas)).not.toContain('11111111'); // the root `rut` is the principal
+  });
+
+  it('f22 terceros --desde-pagina / --hasta-pagina ask SII for those pages', async () => {
+    const paginas: number[] = [];
+    const rt = tercerosRuntime((page) => {
+      paginas.push(page);
+      const p = structuredClone(DETALLE);
+      p.data.listDetalle.DETALLE.detalle.cantRegistros = 400;
+      return p;
+    });
+    await seed(rt);
+    const base = ['f22', 'terceros', '2026', '--dj', '1887'];
+    const json = await runJson(rt, ...base, '--desde-pagina', '3', '--hasta-pagina', '4');
+    expect(json).toMatchObject({ paginasLeidas: [3, 4], paginas: 40, incompleto: false });
+    expect(paginas).toEqual([3, 4]);
+    // the 30-page cap: --human says where to go on
+    const out = await run(rt, ...base, '--desde-pagina', '2', '--human');
+    expect(out).toContain('sigue con --desde-pagina 32 (la DJ tiene 40)');
+  });
+
+  it.each(['--desde-pagina', '--hasta-pagina'])('f22 terceros %s requires --dj', async (flag) => {
+    const rt = tercerosRuntime();
+    await seed(rt);
+    await expect(run(rt, 'f22', 'terceros', '2026', flag, '2')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('f22 terceros --pagina without --dj is a validation error (no SII call)', async () => {
