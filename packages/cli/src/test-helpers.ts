@@ -14,6 +14,11 @@ export const datos = (): unknown => ({
   contribuyente: { rut: SELF_RUT_BODY, dv: '1', nombres: 'Juan', apellidoPaterno: 'Pérez' },
 });
 
+/** SISPAD's `allMateriasExternas` answer with two synthetic materias (901, 902), from
+ *  `gwt-encode.ts`'s `encodeMateriasOk`. */
+export const MATERIAS_OK =
+  '//OK[0,0,0,0,5,0,5902,3,902,3,0,0,0,0,0,0,0,2,0,0,0,0,4,0,5901,3,901,3,0,0,0,0,0,0,0,2,2,1,["[Lcl.sii.sdi.difsj.sispad.to.MateriaTo;/1","cl.sii.sdi.difsj.sispad.to.MateriaTo/1","java.lang.Integer/1","Materia sintética A","Materia sintética B: con detalle"],0,5]';
+
 // A synthetic //OK peticionesUsuario response (no SII, no PII), built by the core GWT encoder:
 // petition #900123 (folio 77312345678, latest estado id 4500001), materia « Materia sintética de
 // prueba », two estados (the latest « Peticion en espera de Antecedentes », with a note). A

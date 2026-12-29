@@ -56,6 +56,9 @@ const className = (sig: string): string => sig.split('/')[0]!;
 // [moduleBase, policyHash, service iface, method, Integer sig, String sig, token].
 const SERVICE_IFACE =
   'cl.sii.sdi.difsj.sispadinternet.web.client.service.aplicacion.peticion.ServicePeticion';
+// The catalog of materias has its own service (observed 2026-12-28, same permutation).
+const MATERIA_SERVICE_IFACE =
+  'cl.sii.sdi.difsj.sispadinternet.web.client.service.aplicacion.materia.ServiceMateria';
 const INTEGER_SIG = 'java.lang.Integer/3438268394';
 const STRING_SIG = 'java.lang.String/2004016611';
 
@@ -72,6 +75,11 @@ export function buildPeticionesRequest(
     `5|0|7|${moduleBase}|${policyHash}|${SERVICE_IFACE}|peticionesUsuario|` +
     `${INTEGER_SIG}|${STRING_SIG}|${token}|1|2|3|4|2|5|6|5|${rut}|7|`
   );
+}
+
+/** Build the `text/x-gwt-rpc` body for `allMateriasExternas()`, which takes no parameters. */
+export function buildMateriasRequest(moduleBase: string, policyHash: string): string {
+  return `5|0|4|${moduleBase}|${policyHash}|${MATERIA_SERVICE_IFACE}|allMateriasExternas|1|2|3|4|0|`;
 }
 
 // ── Response ─────────────────────────────────────────────────────────────────

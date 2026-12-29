@@ -148,8 +148,14 @@ export type {
   BteRetiene,
   BteLineaEmision,
 } from './tasks/bte.js';
-export { peticionesList } from './tasks/peticiones.js';
-export type { PeticionesResult, Peticion, EstadoPeticion } from './tasks/peticiones.js';
+export { peticionesList, peticionesMaterias } from './tasks/peticiones.js';
+export type {
+  EstadoPeticion,
+  MateriaPeticion,
+  MateriasResult,
+  Peticion,
+  PeticionesResult,
+} from './tasks/peticiones.js';
 export { carpetaInstituciones } from './tasks/carpeta.js';
 export { bienesRaicesList } from './tasks/bienes-raices.js';
 export type { BienesRaicesResult, CuotaContribucion, Predio } from './tasks/bienes-raices.js';

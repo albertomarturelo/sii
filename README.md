@@ -437,6 +437,7 @@ en la conversación — lo abres tú desde la ruta que indica.
 - «¿Qué documentos emití en agosto por el portal MIPYME? Bájame el PDF del folio 7.» → `dte_emitidos` + `dte_pdf`
 - «Lista las boletas de honorarios que **recibí** en junio 2026.» → `bte_list`
 - «¿Tengo peticiones administrativas detenidas ante el SII (en espera de antecedentes)?» → `peticiones_list`
+- «¿Qué materia elijo en el SII para pedir un cambio de sujeto de IVA?» → `peticiones_materias`
 - «¿A nombre de quién estoy registrado — razón social y correo?» → `whoami`
 - «¿En qué régimen tributario me tiene registrado el SII?» → `whoami` (`regimen.regimenes`)
 - «¿Qué domicilio y qué actividades económicas tengo registradas en el SII?» → `profile`
@@ -493,6 +494,7 @@ VENTAS no tiene secciones.
 | `sii dte emitidos --empresa <rut> [filtros]` | Documentos ya emitidos vía el Portal MIPYME (todos los tipos), con filtros y paginación |
 | `sii dte pdf <folio> --empresa <rut> [--out]` | Descarga el PDF de un documento emitido |
 | `sii peticiones list [--rut]` | Peticiones administrativas (SISPAD) + su timeline de estados |
+| `sii peticiones materias` | Las materias que ofrece el formulario del SII para ingresar una petición (código y glosa). Solo lectura: no la ingresa |
 | `sii whoami [--atributos]` | Razón social/nombre + correo de la cuenta autenticada, y lo que el SII registra de ella: el régimen tributario con el nombre que le da el SII (p. ej. Pro Pyme General), inicio de actividades, desde cuándo debe F29, si es segunda categoría y el día de vencimiento del F29. Lo que el SII no dice sale como desconocido, nunca supuesto |
 | `sii profile` | Tus direcciones registradas en el SII (casa matriz y sucursales) y tus actividades económicas (código, giro, categoría, IVA, inicio y término). Expone tu domicilio |
 | `sii bienes-raices list` | Predios por los que pagas contribuciones (Mi SII) y sus cuotas por pagar: vencidas, vigentes, vencimiento y total |

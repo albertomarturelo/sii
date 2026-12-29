@@ -83,6 +83,20 @@ Live-validated end-to-end 2026-07-03 (4 real petitions + 1 empresa capture, full
 - **Breaking:** `numero` changes value, and with it `alertas`' `peticion` and
   `peticion:<numero>:<fecha>` ids (ADR-030), once.
 
+## Amendment (2026-12-28, #191): `peticiones materias`, the catalog of the new-petición form
+
+- **Read:** `peticionesMaterias` calls `ServiceMateria.allMateriasExternas()` (`…/materia`), the call
+  that fills the « Materia » list of SII's form for a new petición. Same cold POST, decoder and hash
+  self-heal; each service has its own policy, so the cached hash is per service.
+- **Fields:** `{ codigo, glosa }`, in SII's order. It is a public catalog: no PII. The plazo de
+  resolución (its unit is not stated anywhere in the client) and the documents each materia asks for
+  are in the graph and are left out until someone needs them.
+- **Needs a session, not a RUT:** the call takes no parameters, so there is no `--rut`.
+- **As the form does,** materia 15 is left out (the client skips that id when it fills the list).
+- **Never empty:** an empty catalog, or a materia without código or glosa, is « scraper roto ». Unlike
+  « no peticiones », SII having no materias is not a state that exists.
+- **Read only:** nothing here creates a petición. That write needs its own ADR.
+
 ## Alternatives Considered
 
 1. **A warm+capture primitive that boots the app to source token+hash** (an earlier draft of

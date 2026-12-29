@@ -9,6 +9,7 @@ const CN = {
   petArray: '[Lcl.sii.sdi.difsj.sispad.to.PeticionTo;/1',
   pet: 'cl.sii.sdi.difsj.sispad.to.PeticionTo',
   estado: 'cl.sii.sdi.difsj.sispad.to.EstadoPeticionTo',
+  materiaArray: '[Lcl.sii.sdi.difsj.sispad.to.MateriaTo;',
   materia: 'cl.sii.sdi.difsj.sispad.to.MateriaTo',
   integer: 'java.lang.Integer',
   timestamp: 'java.sql.Timestamp',
@@ -39,6 +40,8 @@ const PET_FOLIO = 55;
 const PET_NUMERO = 61;
 const PET_MATERIA = 26;
 const PET_ESTADOS = 21;
+const MATERIA_ID = 7; // matrId
+const MATERIA_ID_PADRE = 8; // matrIdPadre, NOT the código
 const MATERIA_GLOSA = 10;
 const EST_FECHA = 7;
 const EST_NOTA = 9;
@@ -139,6 +142,24 @@ export function encodeOk(pets: readonly PetSpec[]): string {
   }
   const payload = [...w.tokens].reverse();
   return '//OK' + JSON.stringify([...payload, w.st, 0, 5]);
+}
+
+/** Build a synthetic `//OK[…]` allMateriasExternas response. `padre` is always written with a value
+ *  other than the código, so reading the wrong id fails the tests. */
+export function encodeMateriasOk(
+  materias: readonly { readonly codigo: number | null; readonly glosa: string | null }[],
+): string {
+  const w = new Writer();
+  w.sigTok(CN.materiaArray);
+  w.int(materias.length);
+  for (const m of materias) {
+    w.object(CN.materia, {
+      [MATERIA_ID]: () => (m.codigo === null ? w.tokens.push(0) : w.integer(m.codigo)),
+      [MATERIA_ID_PADRE]: () => w.integer((m.codigo ?? 0) + 5_000),
+      [MATERIA_GLOSA]: () => w.string(m.glosa),
+    });
+  }
+  return '//OK' + JSON.stringify([...[...w.tokens].reverse(), w.st, 0, 5]);
 }
 
 /** A synthetic `//EX[…]` business error carrying `message` verbatim in the string table. */

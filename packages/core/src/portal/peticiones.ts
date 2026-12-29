@@ -9,7 +9,13 @@
 // denylist is not provably complete, so only the tracking fields are curated. Even an
 // estado glosa can embed a functionary name — `Petición … (Subrogancia Informal [NOMBRE])`
 // — which is stripped. Full wire contract: docs/sii-contract/peticiones.md.
-import { buildPeticionesRequest, decodeGwtResponse, isNode, isPolicyError } from './gwt.js';
+import {
+  buildMateriasRequest,
+  buildPeticionesRequest,
+  decodeGwtResponse,
+  isNode,
+  isPolicyError,
+} from './gwt.js';
 import type { GwtNode, GwtValue } from './gwt.js';
 import { HOSTS } from '../config/index.js';
 import { PeticionesError } from '../errors/index.js';
@@ -17,11 +23,26 @@ import type { PortalSession } from '../seams/index.js';
 import type { Rut } from '../rut/index.js';
 
 const MODULE_BASE = `${HOSTS.sispad}/`;
-const ENDPOINT = `${HOSTS.sispad}/peticion`;
 const NOCACHE_URL = `${HOSTS.sispad}/sispadinternet.nocache.js`;
-// Last-known-good serialization-policy strong-name (observed 2026-07-03). Validated by the
-// server and rotated on SII recompile → self-healed at runtime (see `callWithHealing`).
-const LAST_KNOWN_HASH = '598C9D524B940C07227C7D58BBBBDDFC';
+
+/** One SISPAD service. Each has its own serialization policy, so its own working hash. */
+interface SispadService {
+  readonly endpoint: string;
+  /** The working policy strong-name: starts at the last-known-good one, validated by the server
+   *  and rotated on SII recompile → self-healed at runtime (see `callWithHealing`). Module-scoped,
+   *  because it is global to the SII deploy. */
+  hash: string;
+}
+// Observed 2026-07-03.
+const PETICION: SispadService = {
+  endpoint: `${HOSTS.sispad}/peticion`,
+  hash: '598C9D524B940C07227C7D58BBBBDDFC',
+};
+// Observed 2026-12-28.
+const MATERIA: SispadService = {
+  endpoint: `${HOSTS.sispad}/materia`,
+  hash: '0BEB614338A02B77ADB5DA2E040CCD3B',
+};
 // The GWT UI conversation id — NOT validated by the server (auth is by cookie + rut, ADR-020),
 // so a constant placeholder suffices; a real token is a session secret we never need.
 const TOKEN_PLACEHOLDER = 'SIICOREPETICIONESREAD';
@@ -41,7 +62,11 @@ const GWT_HEADERS: Record<string, string> = {
 // `etptId`: the id of the petición's LATEST ESTADO, so it changed on every transition.
 // `folio` is `petcFolio`, what SII's list and detail paint under « Folio ».
 const PET = { numero: 61, folio: 55, materia: 26, estados: 21 } as const;
-const MATERIA_GLOSA = 10;
+const MATERIA_ID = 7; // `matrId`
+const MATERIA_GLOSA = 10; // `matrMateria`
+// SII's client skips this id when it fills the « Materia » list of the new-petición form
+// (A477….cache.html, function `bib`, observed 2026-12-28).
+const MATERIA_FUERA_DEL_FORMULARIO = 15;
 const EST = { glosa: 10, fecha: 7, nota: 9 } as const;
 
 /** One state transition in a petition's timeline. `estado` is SII's label with any
@@ -73,8 +98,17 @@ export interface PeticionesResult {
   readonly peticiones: readonly Peticion[];
 }
 
-// Module-scoped cache of the working policy hash (global to the SII deploy, so process-wide).
-let cachedHash: string | null = null;
+/** One materia of SII's form for a new petición. */
+export interface MateriaPeticion {
+  /** SII's id of the materia (`matrId`). */
+  readonly codigo: number;
+  readonly glosa: string;
+}
+
+/** The materias SII's form offers, in SII's order. A public catalog: no taxpayer data. */
+export interface MateriasResult {
+  readonly materias: readonly MateriaPeticion[];
+}
 
 const nodeAt = (n: GwtNode, i: number): GwtValue => n.fields[i] ?? null;
 function intOf(v: GwtValue): number | null {
@@ -141,24 +175,57 @@ export async function fetchPeticiones(
   session: PortalSession,
   args: { readonly rut: Rut },
 ): Promise<PeticionesResult> {
-  const root = await callWithHealing(session, args.rut.body);
+  const root = await callWithHealing(session, PETICION, (hash) =>
+    buildPeticionesRequest(MODULE_BASE, hash, args.rut.body, TOKEN_PLACEHOLDER),
+  );
   const arr = isNode(root) ? (root.items ?? []) : [];
   const peticiones = arr.map(curatePeticion).filter((p): p is Peticion => p !== null);
   return { rut: args.rut.canonical, peticiones };
 }
 
-async function callOnce(session: PortalSession, rut: number, hash: string): Promise<GwtValue> {
-  const body = buildPeticionesRequest(MODULE_BASE, hash, rut, TOKEN_PLACEHOLDER);
-  const resp = await session.requestText(ENDPOINT, { method: 'POST', headers: GWT_HEADERS, body });
+function curateMateria(node: GwtValue): MateriaPeticion {
+  const codigo = isNode(node) ? intOf(nodeAt(node, MATERIA_ID)) : null;
+  const raw = isNode(node) ? nodeAt(node, MATERIA_GLOSA) : null;
+  const glosa = typeof raw === 'string' ? raw.trim() : '';
+  if (codigo === null || glosa === '') {
+    throw new PeticionesError(
+      'No se pudo interpretar la respuesta de SII (scraper roto): una materia llegó sin código o sin glosa.',
+    );
+  }
+  return { codigo, glosa };
+}
+
+/** Read the materias SII's form offers for a new petición (`allMateriasExternas`, no parameters).
+ *  Read only: nothing is created. */
+export async function fetchMaterias(session: PortalSession): Promise<MateriasResult> {
+  const root = await callWithHealing(session, MATERIA, (hash) =>
+    buildMateriasRequest(MODULE_BASE, hash),
+  );
+  const materias = (isNode(root) ? (root.items ?? []) : [])
+    .map(curateMateria)
+    .filter((m) => m.codigo !== MATERIA_FUERA_DEL_FORMULARIO);
+  // The catalog is never empty, so an empty one is a changed shape, not an answer.
+  if (materias.length === 0) {
+    throw new PeticionesError(
+      'No se pudo interpretar la respuesta de SII (scraper roto): el catálogo de materias llegó vacío.',
+    );
+  }
+  return { materias };
+}
+
+async function callOnce(session: PortalSession, endpoint: string, body: string): Promise<GwtValue> {
+  const resp = await session.requestText(endpoint, { method: 'POST', headers: GWT_HEADERS, body });
   return decodeGwtResponse(resp.body);
 }
 
-async function callWithHealing(session: PortalSession, rut: number): Promise<GwtValue> {
-  const first = cachedHash ?? LAST_KNOWN_HASH;
+async function callWithHealing(
+  session: PortalSession,
+  service: SispadService,
+  build: (hash: string) => string,
+): Promise<GwtValue> {
+  const first = service.hash;
   try {
-    const root = await callOnce(session, rut, first);
-    cachedHash = first;
-    return root;
+    return await callOnce(session, service.endpoint, build(first));
   } catch (e) {
     if (!isPolicyError(e)) throw e;
     // Self-heal: the policy strong-name rotated. Re-source candidates from the shipped
@@ -166,8 +233,8 @@ async function callWithHealing(session: PortalSession, rut: number): Promise<Gwt
     const candidates = (await sourceHashCandidates(session)).filter((h) => h !== first);
     for (const hash of candidates) {
       try {
-        const root = await callOnce(session, rut, hash);
-        cachedHash = hash;
+        const root = await callOnce(session, service.endpoint, build(hash));
+        service.hash = hash;
         return root;
       } catch (inner) {
         if (!isPolicyError(inner)) throw inner;

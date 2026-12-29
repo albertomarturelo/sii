@@ -7,11 +7,17 @@
 import { withSession } from '../auth/index.js';
 import { recordAudit } from '../audit/index.js';
 import { Rut } from '../rut/index.js';
-import { fetchPeticiones } from '../portal/peticiones.js';
-import type { PeticionesResult } from '../portal/peticiones.js';
+import { fetchMaterias, fetchPeticiones } from '../portal/peticiones.js';
+import type { MateriasResult, PeticionesResult } from '../portal/peticiones.js';
 import type { AuditEntry, Runtime } from '../seams/index.js';
 
-export type { EstadoPeticion, Peticion, PeticionesResult } from '../portal/peticiones.js';
+export type {
+  EstadoPeticion,
+  MateriaPeticion,
+  MateriasResult,
+  Peticion,
+  PeticionesResult,
+} from '../portal/peticiones.js';
 
 interface PeticionesArgs {
   /** Per-call operating RUT override (must be in the operable set); else the pointer. */
@@ -47,6 +53,30 @@ export async function peticionesList(
     return res;
   } catch (e) {
     audit(runtime, 'failed', {});
+    throw e;
+  }
+}
+
+/** The materias SII's form offers for a new petición: a public catalog, but SISPAD answers it only
+ *  to a live session. It is about no RUT, so it takes none. Read only (ADR-020 amendment). */
+export async function peticionesMaterias(runtime: Runtime): Promise<MateriasResult> {
+  const action = 'peticiones_materias';
+  const start = runtime.clock.now().getTime();
+  try {
+    const { res, sessionRut } = await withSession(runtime, async (session, ctx) => ({
+      res: await fetchMaterias(session),
+      sessionRut: ctx.sessionRut,
+    }));
+    recordAudit(runtime, {
+      action,
+      result: 'ok',
+      rut: sessionRut,
+      count: res.materias.length,
+      durationMs: runtime.clock.now().getTime() - start,
+    });
+    return res;
+  } catch (e) {
+    recordAudit(runtime, { action, result: 'failed' });
     throw e;
   }
 }

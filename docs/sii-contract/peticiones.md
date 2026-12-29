@@ -112,6 +112,42 @@ exactly `302|<URL>`, with the URL on `zeus.sii.cl` or `zeusr.sii.cl` (`GWT_LOGIN
 login path, as `SessionExpiredError` (`session_expired`, exit 2). The host is `zeus`, not the
 classic `zeusr`. Any other 302 stays a SII error.
 
+## Catálogo de materias — `allMateriasExternas` (#191)
+
+`sii peticiones materias` / `peticiones_materias` / `peticionesMaterias`. Observed live 2026-12-28,
+read only: the call that fills the « Materia » list of SII's form for a new petición.
+
+| | |
+| --- | --- |
+| endpoint | `POST https://www3.sii.cl/sispadinternet/materia`, same headers as `/peticion` |
+| service | `cl.sii.sdi.difsj.sispadinternet.web.client.service.aplicacion.materia.ServiceMateria` |
+| method | `allMateriasExternas()`, no parameters: no RUT, so no `--rut` |
+| policy | its own strong-name, self-healed like the one of `ServicePeticion` |
+| response | `//OK[…]` with a `MateriaTo[]` |
+
+```
+5|0|4|<moduleBase>|<policyHash>|<ServiceMateria iface>|allMateriasExternas|1|2|3|4|0|
+```
+
+Positions of `MateriaTo`, named from its `toString()` labels and its deserializer, as above:
+
+| field | SII's name | use |
+| --- | --- | --- |
+| 7 | `matrId` | `codigo` |
+| 10 | `matrMateria` | `glosa` |
+| 1 | `documentos` (a collection of `DocumentoMateriaTo`: 6 `documento` → `DocumentoTo` 1 `docuDocumento`) | not surfaced |
+| 8 | `matrIdPadre` | not surfaced: null on every row observed |
+| 12 | `matrPlazoResolucion` | not surfaced: an integer whose unit the client never states |
+| 6 / 14 | `matrFinVigencia` / `matrUsoInterno` | not surfaced: null / `N` on every row observed |
+
+- SII sends them sorted by glosa, and that order is kept.
+- The client skips `matrId` 15 when it fills the list (function `bib`), so we leave it out too. It
+  was not in the observed response.
+- An empty catalog, or a row without id or glosa, is « scraper roto ».
+- **Without cookies** it answers the same in-band login wall as `/peticion` (observed 2026-12-28):
+  `session_expired`. It is public information, but SISPAD serves it only to a session.
+- Not checked: whether the catalog differs between a persona and an empresa.
+
 ## PII posture — no `raw`, tight allowlist (ADR-004 / ADR-006)
 
 The `//OK` graph is PII-dense on ALL sides: the taxpayer's own identity (name, address,

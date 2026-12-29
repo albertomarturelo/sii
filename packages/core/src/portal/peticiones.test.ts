@@ -3,8 +3,8 @@ import { FakePortalSession } from '../adapters/fake/index.js';
 import type { TextRequest } from '../seams/index.js';
 import { PeticionesError } from '../errors/index.js';
 import { Rut } from '../rut/index.js';
-import { fetchPeticiones } from './peticiones.js';
-import { encodeEx, encodeOk, type PetSpec } from './__fixtures__/gwt-encode.js';
+import { fetchMaterias, fetchPeticiones } from './peticiones.js';
+import { encodeEx, encodeMateriasOk, encodeOk, type PetSpec } from './__fixtures__/gwt-encode.js';
 
 // Synthetic data only (no SII, no real PII): subject RUT 20.000.042-0.
 const RUT = Rut.parse('20000042-0');
@@ -150,5 +150,66 @@ describe('peticiones facade (fakes, no SII)', () => {
     const res = await fetchPeticiones(session, { rut: RUT });
     expect(res.peticiones).toHaveLength(1);
     expect(peticionCalls).toBe(2); // one rejected, one healed
+  });
+});
+
+describe('materias facade (fakes, no SII)', () => {
+  const DOS = [
+    { codigo: 902, glosa: 'Materia sintética B' },
+    { codigo: 901, glosa: 'Materia sintética A' },
+  ];
+
+  it('returns código (matrId, not matrIdPadre) and glosa, in SII order', async () => {
+    const session = sessionReturning(() => encodeMateriasOk(DOS));
+    expect(await fetchMaterias(session)).toEqual({ materias: DOS });
+  });
+
+  it('sends the observed read, to its own endpoint and with its own policy', async () => {
+    const session = sessionReturning(() => encodeMateriasOk(DOS));
+    await fetchMaterias(session);
+    const req = session.lastTextRequest!;
+    expect(req.url).toMatch(/\/sispadinternet\/materia$/);
+    expect(req.options?.method).toBe('POST');
+    expect(req.options?.body).toMatch(
+      /^5\|0\|4\|https:[^|]*\/sispadinternet\/\|0BEB614338A02B77ADB5DA2E040CCD3B\|cl\.sii\.[\w.]+\.ServiceMateria\|allMateriasExternas\|1\|2\|3\|4\|0\|$/,
+    );
+  });
+
+  it('leaves out materia 15, as the SII form does', async () => {
+    const session = sessionReturning(() =>
+      encodeMateriasOk([...DOS, { codigo: 15, glosa: 'Materia sintética oculta' }]),
+    );
+    expect((await fetchMaterias(session)).materias).toEqual(DOS);
+  });
+
+  it.each([
+    ['an empty catalog', []],
+    ['a materia without código', [...DOS, { codigo: null, glosa: 'Materia sintética' }]],
+    ['a materia without glosa', [...DOS, { codigo: 903, glosa: null }]],
+    ['a materia with a blank glosa', [...DOS, { codigo: 903, glosa: '  ' }]],
+  ])('fails loud on %s', async (_, materias) => {
+    const session = sessionReturning(() => encodeMateriasOk(materias));
+    await expect(fetchMaterias(session)).rejects.toThrow(/scraper roto/);
+  });
+
+  // Last: it leaves a healed hash in the module for the materia service.
+  it('self-heals its own policy hash and leaves the one of peticiones alone', async () => {
+    const NEW_HASH = 'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+    const PERM = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+    const bodies: string[] = [];
+    const session = sessionReturning((url, opts) => {
+      if (url.endsWith('/sispadinternet.nocache.js')) return `select('${PERM}')`;
+      if (url.endsWith(`${PERM}.cache.html`)) return `var x='${NEW_HASH}'`;
+      bodies.push(opts?.body ?? '');
+      if (url.endsWith('/peticion')) return encodeOk([]);
+      return opts?.body?.includes(NEW_HASH)
+        ? encodeMateriasOk(DOS)
+        : encodeEx('IncompatibleRemoteServiceException: policy not found');
+    });
+    expect((await fetchMaterias(session)).materias).toHaveLength(2);
+    await fetchMaterias(session); // the healed hash is kept: one call, not two
+    expect(bodies.map((b) => b.includes(NEW_HASH))).toEqual([false, true, true]);
+    await fetchPeticiones(session, { rut: RUT });
+    expect(bodies.at(-1)).not.toContain(NEW_HASH);
   });
 });

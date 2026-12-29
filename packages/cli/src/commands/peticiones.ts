@@ -2,7 +2,12 @@
 // @albertomarturelo/sii-core tasks (ADR-003). Body-RUT (ADR-005): `--rut` reads a represented
 // empresa's petitions. Read-only for now; issuing new petitions is a future write surface.
 import type { Command } from 'commander';
-import { formatRut as fmtRut, peticionesList, type Runtime } from '@albertomarturelo/sii-core';
+import {
+  formatRut as fmtRut,
+  peticionesList,
+  peticionesMaterias,
+  type Runtime,
+} from '@albertomarturelo/sii-core';
 import { emit, out } from '../io.js';
 
 // exactOptionalPropertyTypes: only carry `rut` when the override was passed.
@@ -35,6 +40,21 @@ export function registerPeticiones(program: Command, runtime: Runtime): void {
             if (e.mensaje) out(`             ↳ ${e.mensaje}`);
           }
         }
+      });
+    });
+
+  pet
+    .command('materias')
+    .description(
+      'Requiere sesión, pero no depende de un RUT (catálogo público del SII, sin tus datos). ' +
+        'Lista las materias que ofrece el formulario para ingresar una petición administrativa, ' +
+        'con su código. Solo lectura: no ingresa ninguna petición.',
+    )
+    .action(async () => {
+      const res = await peticionesMaterias(runtime);
+      emit(res, () => {
+        out(`Materias para una petición administrativa — ${res.materias.length}`);
+        for (const m of res.materias) out(`  ${String(m.codigo).padStart(4)}  ${m.glosa}`);
       });
     });
 }
