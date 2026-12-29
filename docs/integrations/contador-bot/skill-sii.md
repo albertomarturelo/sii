@@ -138,6 +138,7 @@ it is a `validation` error. The JSON names the section read in `seccion`.
 | `sii bte list <periodo> [--recibidas]` | Boletas de honorarios (no browser needed since #222) |
 | `sii bte pdf <periodo> <folio> [--recibidas] [--emisor <rut>]` / `--codigo <codBarras>` | Downloads one listed boleta's PDF (emitida or recibida, an anulada too) and returns its path, never the bytes. On recibidas, two emisores can share a folio: pass `--emisor`, or the `codBarras` from `bte list`. |
 | `sii peticiones list` | Administrative petitions to SII and their state timeline. `folio` is the one SII shows on screen: name the petición to the user by it. `numero` is SII's internal id (same through the petición's whole life). |
+| `sii peticiones materias` | The materias SII's form offers for a new petición (`codigo`, `glosa`): a public catalog, about no RUT (no `--rut`). To recommend one, pick only from this list, and say so when none fits. It changes rarely: read it once per conversation. The user files the petición at sii.cl; no command does. |
 | `sii profile` | The account's registered addresses (casa matriz and any sucursal) as Mi SII lists them: `codigo` (código de sucursal), `tipo` (SII's own code and label, e.g. `DOMICILIO`: report it verbatim, never infer casa matriz or sucursal from it), `calle`, `numero`, `bloque`, `departamento`, `villaPoblacion`, `ciudad`, `comuna`, `region`, `desde` (YYYY-MM-DD). Also `actividades`: `glosa`, `vigentes` and `terminadas`, each `{ codigo, descripcion, categoria, afectaIva, fechaInicio, fechaTermino }`, text verbatim (`categoria` is SII's own, e.g. `1` or `2`; SII does not say which activity is the main one, so never claim one). `terminadas: null` means that read failed (`errorTerminadas` says why): say it is unknown, never « none ». `null` means SII sent nothing. Two SII calls. Session-keyed: refused while operating as a represented empresa. Carries the user's own domicilio (PII). |
 | `sii bienes-raices list` | The predios whose contribuciones the account pays (owned or not) and their unpaid cuotas: `condicion` verbatim, `vencida`, `fechaVencimiento`, `totalPago`. One SII call. Carries each predio's address (PII). |
 | `sii erut list` | The account's e-RUT (cédula RUT electrónica): `serie`, `estado` (`vigente`, `invalidada_por_contribuyente`, `invalidada_por_sii`), `origen`, `fechaEmision` (YYYY-MM-DD), `descargable`, and who may use it: `usuarioNombre` and `usuarioRut` (`null` when SII sends none or what it sends is not valid, e.g. a RUT with a wrong DV: say it is unknown, never that the cédula has no usuario). That person can be a third party: show it only to the account's owner, and never log it. An empty `cedulas` means none issued. |
@@ -147,7 +148,7 @@ it is a `validation` error. The JSON names the section read in `seccion`.
 
 **Session-keyed** surfaces (F29, F22, BTE, `erut`, `whoami`, `alertas`) always read the logged-in account itself.
 They take no `--rut` and refuse while `operate` points at an empresa. **Body-RUT** surfaces (RCV,
-peticiones) accept `--rut` for a represented empresa.
+`peticiones list`) accept `--rut` for a represented empresa.
 
 **Commands you must NOT run**, even though the CLI has them: `sii bte emit`,
 `sii dte borrador save|delete`, `sii auth unblock`, and any command that changes state at SII

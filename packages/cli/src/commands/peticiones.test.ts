@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { HOSTS, NotAuthenticatedError, testing, type Runtime } from '@albertomarturelo/sii-core';
-import { PETICIONES_OK, datos, run, runJson, seed } from '../test-helpers.js';
+import { MATERIAS_OK, PETICIONES_OK, datos, run, runJson, seed } from '../test-helpers.js';
 
 describe('sii peticiones command (fake runtime, no SII)', () => {
   // restore() backs withSession; it scripts the GWT-RPC facade's requestText.
@@ -42,6 +42,20 @@ describe('sii peticiones command (fake runtime, no SII)', () => {
     expect(json.peticiones[0].numero).toBe(900123);
     expect(json.peticiones[0].folio).toBe('77312345678');
     expect(json.peticiones[0].estadoActual).toBe('Peticion en espera de Antecedentes');
+  });
+
+  it('peticiones materias emits código + glosa as JSON, and a readable list with --human', async () => {
+    const rt = makeRuntime((url) => (url.endsWith('/materia') ? MATERIAS_OK : ''));
+    await seed(rt);
+    expect(await runJson(rt, 'peticiones', 'materias')).toEqual({
+      materias: [
+        { codigo: 901, glosa: 'Materia sintética A' },
+        { codigo: 902, glosa: 'Materia sintética B: con detalle' },
+      ],
+    });
+    expect(await run(rt, 'peticiones', 'materias', '--human')).toContain(
+      ' 902  Materia sintética B: con detalle',
+    );
   });
 
   it('requires a session (NotAuthenticated → exit 2)', async () => {

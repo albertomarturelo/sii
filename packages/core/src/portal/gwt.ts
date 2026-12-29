@@ -56,6 +56,9 @@ const className = (sig: string): string => sig.split('/')[0]!;
 // [moduleBase, policyHash, service iface, method, Integer sig, String sig, token].
 const SERVICE_IFACE =
   'cl.sii.sdi.difsj.sispadinternet.web.client.service.aplicacion.peticion.ServicePeticion';
+// The catalog of materias has its own service (observed 2026-12-28, same permutation).
+const MATERIA_SERVICE_IFACE =
+  'cl.sii.sdi.difsj.sispadinternet.web.client.service.aplicacion.materia.ServiceMateria';
 const INTEGER_SIG = 'java.lang.Integer/3438268394';
 const STRING_SIG = 'java.lang.String/2004016611';
 
@@ -72,6 +75,11 @@ export function buildPeticionesRequest(
     `5|0|7|${moduleBase}|${policyHash}|${SERVICE_IFACE}|peticionesUsuario|` +
     `${INTEGER_SIG}|${STRING_SIG}|${token}|1|2|3|4|2|5|6|5|${rut}|7|`
   );
+}
+
+/** Build the `text/x-gwt-rpc` body for `allMateriasExternas()`, which takes no parameters. */
+export function buildMateriasRequest(moduleBase: string, policyHash: string): string {
+  return `5|0|4|${moduleBase}|${policyHash}|${MATERIA_SERVICE_IFACE}|allMateriasExternas|1|2|3|4|0|`;
 }
 
 // ── Response ─────────────────────────────────────────────────────────────────
@@ -184,6 +192,9 @@ export function decodeGwtResponse(text: string): GwtValue {
     if (isGwtLoginRedirect(body)) throw new SessionExpiredError();
     throw new PeticionesError(extractExceptionMessage(body));
   }
+  if (body.startsWith(SERVER_FAILURE)) {
+    throw new PeticionesError(`SII rechazó la consulta de peticiones: ${body.trimEnd()}`);
+  }
   if (!body.startsWith('//OK')) {
     // requestText already maps a LOGIN_HOST bounce to SessionExpiredError, so reaching
     // here with a non-OK/EX body means the wire shape changed — fail loud, never retry.
@@ -199,14 +210,37 @@ export function decodeGwtResponse(text: string): GwtValue {
   return root;
 }
 
-/** True when the server rejected the serialization-policy hash — the trigger to
- *  re-source the hash and retry (self-heal, ADR-020). GWT answers a bad/blocked policy
- *  with an IncompatibleRemoteServiceException `//EX`. */
-export function isPolicyError(e: unknown): boolean {
-  return (
-    e instanceof PeticionesError &&
-    /IncompatibleRemoteService|policy|blocked|no est[aá] incluid/i.test(e.message)
-  );
+// GWT's stock text for a failure outside the service method, sent as a plain-text HTTP 500.
+const SERVER_FAILURE = 'The call failed on the server';
+
+/** True when a response may be SISPAD refusing the request's serialization policy: the trigger to
+ *  re-read the policy from the permutation (self-heal, ADR-020). SISPAD answers a stale policy, and
+ *  another service's, with a `500` and only GWT's stock text (observed 2026-12-28 on `/peticion`
+ *  and `/materia`), which any other server failure would carry too: the caller tells them apart by
+ *  whether the policy changed. The `//EX` form is GWT's standard refusal, not observed here. */
+export function isGwtPolicyRefusal(text: string): boolean {
+  const body = text.trimStart();
+  return body.startsWith(SERVER_FAILURE) || isGwt7PolicyError(body);
+}
+
+/** The policy strong-name a protocol-5 permutation gives the service at `<moduleBase><entryPoint>`,
+ *  or null when its JS does not have the expected shape. This compiler hoists the literals and
+ *  links them in two places (A477….cache.html, observed 2026-12-28):
+ *    `A3=H4(new E4);b=A3;a=$moduleBase+WLc;` with `WLc='materia'`
+ *    `function H4(a){G4();Cl(a,$moduleBase,tOc,F4);…}` with `tOc='<policy>'` */
+export function policyFromPermutation(js: string, entryPoint: string): string | null {
+  const esc = (s: string): string => s.replace(/\$/g, '\\$&');
+  const nameVar = new RegExp(`([\\w$]+)='${entryPoint}'`).exec(js)?.[1];
+  if (!nameVar) return null;
+  const factory = new RegExp(
+    `([\\w$]+)\\(new [\\w$]+\\);[\\w$]+=[\\w$]+;[\\w$]+=\\$moduleBase\\+${esc(nameVar)};`,
+  ).exec(js)?.[1];
+  if (!factory) return null;
+  const policyVar = new RegExp(
+    `function ${esc(factory)}\\([\\w$]+\\)\\{[^}]*\\$moduleBase,([\\w$]+),`,
+  ).exec(js)?.[1];
+  if (!policyVar) return null;
+  return new RegExp(`(?<![\\w$])${esc(policyVar)}='([0-9A-F]{32})'`).exec(js)?.[1] ?? null;
 }
 
 function parseArray(body: string): unknown[] {

@@ -1,11 +1,12 @@
-// `peticiones_list` MCP tool — Peticiones Administrativas (SISPAD). Thin call into a
-// @albertomarturelo/sii-core task (ADR-003), read-only. Body-RUT (ADR-005): `rut` selects a
-// represented empresa. The description DECLARES the PII exposure to the model (ADR-006):
-// petition contents include SII's free-text messages to the taxpayer. zod input schema
-// (ADR-011). The audit records only the read (rut + count), never petition contents.
+// `peticiones_list` / `peticiones_materias` MCP tools — Peticiones Administrativas (SISPAD). Thin
+// calls into @albertomarturelo/sii-core tasks (ADR-003), read-only. `peticiones_list` is body-RUT
+// (ADR-005): `rut` selects a represented empresa. Its description DECLARES the PII exposure to the
+// model (ADR-006): petition contents include SII's free-text messages to the taxpayer.
+// `peticiones_materias` is a public catalog about no RUT. zod input schema (ADR-011). The audit
+// records only the read (rut + count), never petition contents.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { peticionesList, type Runtime } from '@albertomarturelo/sii-core';
+import { peticionesList, peticionesMaterias, type Runtime } from '@albertomarturelo/sii-core';
 import { toolText } from '../tool-helpers.js';
 
 const rutOpt = (rut?: string): { rut?: string } => (rut ? { rut } : {});
@@ -31,5 +32,21 @@ export function registerPeticionesTools(server: McpServer, runtime: Runtime): vo
     },
     ({ rut }) =>
       toolText(async () => JSON.stringify(await peticionesList(runtime, rutOpt(rut)), null, 2)),
+  );
+
+  server.registerTool(
+    'peticiones_materias',
+    {
+      title: 'Materias de peticiones administrativas',
+      description:
+        'Lista las materias que ofrece el formulario del SII para ingresar una petición ' +
+        'administrativa (código y glosa, en el orden del SII). Úsala para recomendar la materia ' +
+        'que corresponde a un trámite: recomienda solo las que aparecen aquí, y si ninguna calza, ' +
+        'dilo. Catálogo público, sin datos del contribuyente; requiere sesión y no recibe rut. ' +
+        'Solo lectura: no ingresa la petición, eso lo hace el usuario en sii.cl.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () => toolText(async () => JSON.stringify(await peticionesMaterias(runtime), null, 2)),
   );
 }

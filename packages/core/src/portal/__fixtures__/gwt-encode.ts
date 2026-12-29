@@ -9,6 +9,7 @@ const CN = {
   petArray: '[Lcl.sii.sdi.difsj.sispad.to.PeticionTo;/1',
   pet: 'cl.sii.sdi.difsj.sispad.to.PeticionTo',
   estado: 'cl.sii.sdi.difsj.sispad.to.EstadoPeticionTo',
+  materiaArray: '[Lcl.sii.sdi.difsj.sispad.to.MateriaTo;',
   materia: 'cl.sii.sdi.difsj.sispad.to.MateriaTo',
   integer: 'java.lang.Integer',
   timestamp: 'java.sql.Timestamp',
@@ -39,6 +40,8 @@ const PET_FOLIO = 55;
 const PET_NUMERO = 61;
 const PET_MATERIA = 26;
 const PET_ESTADOS = 21;
+const MATERIA_ID = 7; // matrId
+const MATERIA_ID_PADRE = 8; // matrIdPadre, NOT the código
 const MATERIA_GLOSA = 10;
 const EST_FECHA = 7;
 const EST_NOTA = 9;
@@ -139,6 +142,44 @@ export function encodeOk(pets: readonly PetSpec[]): string {
   }
   const payload = [...w.tokens].reverse();
   return '//OK' + JSON.stringify([...payload, w.st, 0, 5]);
+}
+
+/** Build a synthetic `//OK[…]` allMateriasExternas response. `padre` is always written with a value
+ *  other than the código, so reading the wrong id fails the tests. */
+export function encodeMateriasOk(
+  materias: readonly { readonly codigo: number | null; readonly glosa: string | null }[],
+): string {
+  const w = new Writer();
+  w.sigTok(CN.materiaArray);
+  w.int(materias.length);
+  for (const m of materias) {
+    w.object(CN.materia, {
+      [MATERIA_ID]: () => (m.codigo === null ? w.tokens.push(0) : w.integer(m.codigo)),
+      [MATERIA_ID_PADRE]: () => w.integer((m.codigo ?? 0) + 5_000),
+      [MATERIA_GLOSA]: () => w.string(m.glosa),
+    });
+  }
+  return '//OK' + JSON.stringify([...[...w.tokens].reverse(), w.st, 0, 5]);
+}
+
+/** SISPAD's whole answer to a policy it does not accept: HTTP 500, plain text (observed 2026-12-28). */
+export const GWT_SERVER_FAILURE = 'The call failed on the server; see server log for details';
+
+/** A synthetic protocol-5 permutation: each service with its policy, linked through hoisted
+ *  constants as SII's compiler writes them (names with `$` included, as the real ones have). */
+export function permutationJs(policies: Readonly<Record<string, string>>): string {
+  const names = Object.keys(policies);
+  const consts = names.flatMap((n, i) => [`N$${i}='${n}'`, `P$${i}='${policies[n]}'`]).join(',');
+  const ctors = names
+    .map((_, i) => `function K$${i}(a){S${i}();Cl(a,$moduleBase,P$${i},Z${i});return a}`)
+    .join('\n');
+  const getters = names
+    .map(
+      (_, i) =>
+        `function G${i}(){var a,b;if(!V${i}){V${i}=K$${i}(new W${i});b=V${i};a=$moduleBase+N$${i};b.c=a}return V${i}}`,
+    )
+    .join('\n');
+  return `${ctors}\n${getters}\nvar ${consts};`;
 }
 
 /** A synthetic `//EX[…]` business error carrying `message` verbatim in the string table. */

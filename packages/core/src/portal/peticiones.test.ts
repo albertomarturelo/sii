@@ -1,10 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { FakePortalSession } from '../adapters/fake/index.js';
 import type { TextRequest } from '../seams/index.js';
 import { PeticionesError } from '../errors/index.js';
 import { Rut } from '../rut/index.js';
-import { fetchPeticiones } from './peticiones.js';
-import { encodeEx, encodeOk, type PetSpec } from './__fixtures__/gwt-encode.js';
+import { fetchMaterias, fetchPeticiones } from './peticiones.js';
+import {
+  GWT_SERVER_FAILURE,
+  encodeEx,
+  encodeMateriasOk,
+  encodeOk,
+  permutationJs,
+  type PetSpec,
+} from './__fixtures__/gwt-encode.js';
 
 // Synthetic data only (no SII, no real PII): subject RUT 20.000.042-0.
 const RUT = Rut.parse('20000042-0');
@@ -130,25 +137,110 @@ describe('peticiones facade (fakes, no SII)', () => {
     const session = sessionReturning(() => '<html>login</html>');
     await expect(fetchPeticiones(session, { rut: RUT })).rejects.toThrow(/scraper roto/);
   });
+});
 
-  it('self-heals a rotated policy hash: re-sources from the permutation JS and retries', async () => {
-    const NEW_HASH = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
-    const PERM = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    let peticionCalls = 0;
+describe('materias facade (fakes, no SII)', () => {
+  const DOS = [
+    { codigo: 902, glosa: 'Materia sintética B' },
+    { codigo: 901, glosa: 'Materia sintética A' },
+  ];
+
+  it('returns código (matrId, not matrIdPadre) and glosa, in SII order', async () => {
+    const session = sessionReturning(() => encodeMateriasOk(DOS));
+    expect(await fetchMaterias(session)).toEqual({ materias: DOS });
+  });
+
+  it('sends the observed read, to its own endpoint and with its own policy', async () => {
+    const session = sessionReturning(() => encodeMateriasOk(DOS));
+    await fetchMaterias(session);
+    const req = session.lastTextRequest!;
+    expect(req.url).toMatch(/\/sispadinternet\/materia$/);
+    expect(req.options?.method).toBe('POST');
+    expect(req.options?.body).toMatch(
+      /^5\|0\|4\|https:[^|]*\/sispadinternet\/\|0BEB614338A02B77ADB5DA2E040CCD3B\|cl\.sii\.[\w.]+\.ServiceMateria\|allMateriasExternas\|1\|2\|3\|4\|0\|$/,
+    );
+  });
+
+  it('leaves out materia 15, as the SII form does', async () => {
+    const session = sessionReturning(() =>
+      encodeMateriasOk([...DOS, { codigo: 15, glosa: 'Materia sintética oculta' }]),
+    );
+    expect((await fetchMaterias(session)).materias).toEqual(DOS);
+  });
+
+  it.each([
+    ['an empty catalog', []],
+    ['a materia without código', [...DOS, { codigo: null, glosa: 'Materia sintética' }]],
+    ['a materia without glosa', [...DOS, { codigo: 903, glosa: null }]],
+    ['a materia with a blank glosa', [...DOS, { codigo: 903, glosa: '  ' }]],
+  ])('fails loud on %s', async (_, materias) => {
+    const session = sessionReturning(() => encodeMateriasOk(materias));
+    await expect(fetchMaterias(session)).rejects.toThrow(/scraper roto/);
+  });
+});
+
+// The hash lives in the module, so each case starts from a fresh one.
+describe('policy self-heal (fakes, no SII)', () => {
+  const PERM = 'A'.repeat(32);
+  const NUEVA = { materia: 'C'.repeat(32), peticion: 'D'.repeat(32) };
+  const MATERIAS = [{ codigo: 901, glosa: 'Materia sintética A' }];
+  const fresh = async () => {
+    vi.resetModules();
+    return import('./peticiones.js');
+  };
+  /** SISPAD with `policies` in force; every other hash gets its 500 text. */
+  const sispad = (policies: Record<string, string>, js = permutationJs(policies)) => {
+    const calls: string[] = [];
     const session = sessionReturning((url, opts) => {
-      if (url.endsWith('/sispadinternet.nocache.js')) return `select('${PERM}')`;
-      if (url.endsWith(`${PERM}.cache.html`)) return `var POc='${NEW_HASH}'`;
-      if (url.endsWith('/peticion')) {
-        peticionCalls++;
-        // stale (last-known) hash is rejected; only the re-sourced NEW_HASH deserializes
-        return opts?.body?.includes(NEW_HASH)
-          ? encodeOk(ONE_PETITION)
-          : encodeEx('IncompatibleRemoteServiceException: policy not found');
-      }
-      return '';
+      const path = url.split('/').at(-1)!;
+      calls.push(path);
+      if (path === 'sispadinternet.nocache.js') return `select('${PERM}')`;
+      if (path === `${PERM}.cache.html`) return js;
+      if (!opts?.body?.includes(`|${policies[path]}|`)) return GWT_SERVER_FAILURE;
+      return path === 'materia' ? encodeMateriasOk(MATERIAS) : encodeOk(ONE_PETITION);
     });
-    const res = await fetchPeticiones(session, { rut: RUT });
-    expect(res.peticiones).toHaveLength(1);
-    expect(peticionCalls).toBe(2); // one rejected, one healed
+    return { session, calls };
+  };
+  const RELEE = ['sispadinternet.nocache.js', `${PERM}.cache.html`];
+
+  it('re-reads its own policy, resends once and keeps it, per service', async () => {
+    const facade = await fresh();
+    const { session, calls } = sispad(NUEVA);
+    expect((await facade.fetchMaterias(session)).materias).toEqual(MATERIAS);
+    expect(calls).toEqual(['materia', ...RELEE, 'materia']);
+    await facade.fetchMaterias(session); // the healed hash is kept
+    expect(calls).toHaveLength(5);
+    // peticiones has its own stale hash and heals to its own policy
+    expect((await facade.fetchPeticiones(session, { rut: RUT })).peticiones).toHaveLength(1);
+    expect(calls.slice(5)).toEqual(['peticion', ...RELEE, 'peticion']);
+  });
+
+  it('does not resend when the policy did not change: the failure is SII’s, with its text', async () => {
+    const facade = await fresh();
+    const vigente = { materia: '0BEB614338A02B77ADB5DA2E040CCD3B' };
+    const { calls } = sispad(vigente);
+    const session = sessionReturning((url) => {
+      calls.push(url.split('/').at(-1)!);
+      if (url.endsWith('.nocache.js')) return `select('${PERM}')`;
+      return url.endsWith('.cache.html') ? permutationJs(vigente) : GWT_SERVER_FAILURE;
+    });
+    await expect(facade.fetchMaterias(session)).rejects.toThrow(/The call failed on the server/);
+    expect(calls).toEqual(['materia', ...RELEE]);
+  });
+
+  it('gives SII’s text when the permutation cannot be read, without resending', async () => {
+    const facade = await fresh();
+    const { session, calls } = sispad(NUEVA, '<html>otra cosa</html>');
+    await expect(facade.fetchMaterias(session)).rejects.toThrow(/The call failed on the server/);
+    expect(calls).toEqual(['materia', ...RELEE]);
+  });
+
+  it('stops after one resend, and does not keep a policy SII refused', async () => {
+    const facade = await fresh();
+    const { session, calls } = sispad(NUEVA, permutationJs({ materia: 'E'.repeat(32) }));
+    await expect(facade.fetchMaterias(session)).rejects.toThrow(/The call failed on the server/);
+    expect(calls).toEqual(['materia', ...RELEE, 'materia']);
+    await expect(facade.fetchMaterias(session)).rejects.toThrow(/The call failed on the server/);
+    expect(calls).toHaveLength(8); // read again from the known hash, not from the refused one
   });
 });

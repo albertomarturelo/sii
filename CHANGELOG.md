@@ -23,6 +23,13 @@ Every decision behind a release is recorded as an ADR under
      in each package's changelog, and leaves only this comment; release.yml refuses a tag
      while an entry remains. -->
 
+- Added: `sii peticiones materias` / `peticiones_materias` / `peticionesMaterias` list the materias
+  SII's form offers for a new petición administrativa (`codigo`, `glosa`), so an assistant can
+  recommend the right one. Read only; needs a session, takes no RUT. (#191, ADR-020 amendment)
+- Fixed: `peticiones list` and the peticiones of `alertas` recover on their own when SII redeploys
+  the app behind them. The recovery waited for an answer SII does not send, so it could not run. A
+  failure on SII's side now gives SII's message, not « scraper roto ». (ADR-020 amendment)
+
 ## 0.32.0 — 2026-12-28 — El mismo número
 
 A minor release: a petición administrativa keeps one number through its whole life, and `alertas`
