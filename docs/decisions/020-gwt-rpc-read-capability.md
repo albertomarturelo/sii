@@ -71,6 +71,18 @@ change ⇒ "scraper roto". The extractor (`docs/sii-contract/peticiones-schema-e
 regenerates the schema from a fresh permutation, the same JS the hash self-heal already fetches.
 Live-validated end-to-end 2026-07-03 (4 real petitions + 1 empresa capture, full-consume).
 
+## Amendment (2026-12-28, #191): `numero` is `petcId`, and `folio` joins the allowlist
+
+- **`numero` was the wrong field.** The position chosen from response samples (12) is `etptId`, the
+  id of the petición's latest estado, so the « número » changed on every transition. It is now
+  `petcId` (61), the key SII's own client uses. A curated position is named from the permutation
+  (the class's `toString()` labels + its deserializer's order), never from how a value looks: the
+  rule above for layouts applies to field meaning too.
+- **`folio`** (`petcFolio`, 55) is allowlisted: it is the taxpayer's own tracking reference, the one
+  SII shows on screen. It stays out of the audit receipt, like every petición content.
+- **Breaking:** `numero` changes value, and with it `alertas`' `peticion` and
+  `peticion:<numero>:<fecha>` ids (ADR-030), once.
+
 ## Alternatives Considered
 
 1. **A warm+capture primitive that boots the app to source token+hash** (an earlier draft of

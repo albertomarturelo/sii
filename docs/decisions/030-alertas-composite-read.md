@@ -159,6 +159,13 @@ An alerta named the petición's number and state, not what it is about, so a con
 - **PII:** the glosa is on the peticiones allowlist (`sii-contract/peticiones.md` § PII) and
   `peticiones list` already shows it. It goes out like `mensaje`; the receipt keeps counts only.
 
+## Amendment (2026-12-28, #191): the petición ids change once
+
+`peticion` and the `<numero>` in `peticion:<numero>:<fecha>` were the id of the latest estado, not
+the petición's (ADR-020 amendment). They are now the petición's own id. The id's format is the
+same, but every petición alerta gets a new id once: a caller that keeps seen ids stores the new
+ones on its first run after upgrading, without reporting them.
+
 ## Alternatives Considered
 
 1. **Wait for every source before shipping.** Rejected: two sources are unobserved and may need

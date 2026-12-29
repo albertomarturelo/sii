@@ -33,7 +33,14 @@ const GWT_HEADERS: Record<string, string> = {
 // Curated field positions in the decoded graph — the observed contract (2026-07-03). A
 // class whose fields shift on recompile is caught by the schema decode ("scraper roto");
 // these indices are validated softly below (número numeric, estado glosa `Petici…`).
-const PET = { numero: 12, materia: 26, estados: 21 } as const;
+//
+// The wire carries no field names; SII's own are in the permutation: the class's `toString()`
+// labels every member (« PeticionTo [petcId=…, etptId=…, petcFolio=… »), and its deserializer
+// gives the member's position (A477….cache.html, observed 2026-12-28). `numero` is `petcId`, the
+// key SII's client passes to `getDetallePeticion`. Index 12, read as the número until #191, is
+// `etptId`: the id of the petición's LATEST ESTADO, so it changed on every transition.
+// `folio` is `petcFolio`, what SII's list and detail paint under « Folio ».
+const PET = { numero: 61, folio: 55, materia: 26, estados: 21 } as const;
 const MATERIA_GLOSA = 10;
 const EST = { glosa: 10, fecha: 7, nota: 9 } as const;
 
@@ -49,7 +56,10 @@ export interface EstadoPeticion {
 
 /** One petición administrativa (curated; NO `raw`). */
 export interface Peticion {
+  /** SII's id of the petición (`petcId`): the same through its whole life. */
   readonly numero: number;
+  /** The folio SII shows for it (`petcFolio`), as SII writes it; null when SII sends none. */
+  readonly folio: string | null;
   readonly materia: string | null;
   /** The most recent state's label (the timeline entry with the latest `fecha`). */
   readonly estadoActual: string;
@@ -96,6 +106,8 @@ function curatePeticion(node: GwtValue): Peticion | null {
   if (!isNode(node)) return null;
   const numero = intOf(nodeAt(node, PET.numero));
   if (numero === null) return null; // not a PeticionTo shape → skip (guard)
+  const folioRaw = nodeAt(node, PET.folio);
+  const folio = typeof folioRaw === 'string' ? folioRaw.trim() || null : null;
   const materiaNode = nodeAt(node, PET.materia);
   const materia = isNode(materiaNode)
     ? ((nodeAt(materiaNode, MATERIA_GLOSA) as string | null) ?? null)
@@ -106,7 +118,13 @@ function curatePeticion(node: GwtValue): Peticion | null {
     .filter((e): e is EstadoPeticion => e !== null)
     .sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
   const estadoActual = timeline[0]?.estado ?? '';
-  return { numero, materia: typeof materia === 'string' ? materia : null, estadoActual, timeline };
+  return {
+    numero,
+    folio,
+    materia: typeof materia === 'string' ? materia : null,
+    estadoActual,
+    timeline,
+  };
 }
 
 /** Read every petición administrativa for `rut` (body-RUT). Self-heals the policy hash on

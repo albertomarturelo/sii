@@ -19,9 +19,10 @@ export function registerPeticionesTools(server: McpServer, runtime: Runtime): vo
         'Lista las peticiones administrativas del contribuyente ante el SII (SISPAD) con su ' +
         'timeline de estados (ingresada → … → cerrada) y las fechas. Útil para detectar ' +
         'trámites detenidos, p. ej. "Peticion en espera de Antecedentes" (el SII espera algo ' +
-        'del contribuyente). Devuelve número, materia, estado actual y el historial; incluye ' +
-        'el mensaje textual del SII cuando existe (qué falta / por qué). Body-RUT: usa rut ' +
-        'para una empresa representada. Expone datos personales/tributarios del contribuyente.',
+        'del contribuyente). Devuelve número (id interno del SII), folio (el que el SII muestra ' +
+        'en pantalla), materia, estado actual y el historial; incluye el mensaje textual del ' +
+        'SII cuando existe (qué falta / por qué). Body-RUT: usa rut para una empresa ' +
+        'representada. Expone datos personales/tributarios del contribuyente.',
       inputSchema: {
         rut: z.string().optional(),
       },

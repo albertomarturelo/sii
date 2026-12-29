@@ -23,12 +23,19 @@ export interface EstadoSpec {
 }
 export interface PetSpec {
   readonly numero: number;
+  /** `petcFolio`; omitted => null on the wire. */
+  readonly folio?: string | null;
+  /** `etptId`, the id of the latest estado. Always written, and never equal to `numero`, so
+   *  reading it as the número fails the tests (#191). */
+  readonly estadoId?: number;
   readonly materiaGlosa: string | null;
   readonly estados: readonly EstadoSpec[];
 }
 
 // Curated field positions (must mirror portal/peticiones.ts — the observed contract).
-const PET_NUMERO = 12;
+const PET_ESTADO_ID = 12; // etptId, NOT the número (#191)
+const PET_FOLIO = 55;
+const PET_NUMERO = 61;
 const PET_MATERIA = 26;
 const PET_ESTADOS = 21;
 const MATERIA_GLOSA = 10;
@@ -109,6 +116,8 @@ export function encodeOk(pets: readonly PetSpec[]): string {
   w.int(pets.length);
   for (const p of pets) {
     w.object(CN.pet, {
+      [PET_ESTADO_ID]: () => w.integer(p.estadoId ?? p.numero + 7_000_000),
+      [PET_FOLIO]: () => w.string(p.folio ?? null),
       [PET_NUMERO]: () => w.integer(p.numero),
       [PET_MATERIA]: () =>
         w.object(CN.materia, { [MATERIA_GLOSA]: () => w.string(p.materiaGlosa) }),
